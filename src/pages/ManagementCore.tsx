@@ -18,7 +18,7 @@ export function Overview({notify,reloadKey}:Props){
     supabase.from("carts").select("id,cashier_id,status,created_at,updated_at").in("status",["open","awaiting_payment"]).order("updated_at",{ascending:false}).limit(8),
     rpc<any[]>("get_sales_report",{p_from:new Date(Date.now()-7*86400000).toISOString(),p_to:new Date().toISOString()})
    ]);
-   setMetrics(m);setCarts(c.data||[]);setRecent((s||[]).slice(0,6));
+   setMetrics(m);setCarts(c.data||[]);setRecent((s||[]).filter((x:any)=>["completed","partially_refunded","refunded"].includes(x.status)).slice(0,6));
   }catch(e){notify(messageOf(e));}finally{setLoading(false);}}
  useEffect(()=>{void load();},[reloadKey]);
  useEffect(()=>{const client=supabase;if(!client)return;const ch=client.channel("northstar-live-overview")
