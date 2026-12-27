@@ -1,0 +1,123 @@
+import { useEffect, useState, FormEvent } from "react";
+import { Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, Boxes, CheckCircle2, Clock3, Package, Plus, RefreshCw, Search, ShieldCheck, TrendingUp, Wallet } from "lucide-react";
+import { dateTime, messageOf, money, rpc } from "../lib/queries";
+import { supabase } from "../lib/supabase";
+
+type Props={notify:(s:string)=>void; reloadKey?:number};
+const Panel=({children,className=""}:{children:any;className?:string})=><section className={"data-panel "+className}>{children}</section>;
+const Heading=({title,sub,action}:{title:string;sub?:string;action?:any})=><div className="section-title"><div><h3>{title}</h3>{sub&&<p>{sub}</p>}</div>{action}</div>;
+const Empty=({children="Nothing to show yet"}:{children?:any})=><div className="table-empty">{children}</div>;
+const Btn=({children,onClick,kind="secondary",disabled=false}:{children:any;onClick?:()=>void;kind?:string;disabled?:boolean})=><button className={kind==="primary"?"primary action-button":"secondary action-button"} onClick={onClick} disabled={disabled}>{children}</button>;
+const Pill=({children,tone=""}:{children:any;tone?:string})=><span className={"status-pill "+tone}>{children}</span>;
+
+export function Overview({notify,reloadKey}:Props){
+ const [metrics,setMetrics]=useState<any>(null),[carts,setCarts]=useState<any[]>([]),[recent,setRecent]=useState<any[]>([]),[loading,setLoading]=useState(true),[live,setLive]=useState(false);
+ async function load(){if(!supabase)return;try{
+   const [m,c,s]=await Promise.all([
+    rpc<any>("get_dashboard_metrics",{p_from:new Date(Date.now()-30*86400000).toISOString(),p_to:new Date().toISOString()}),
+    supabase.from("carts").select("id,cashier_id,status,created_at,updated_at").in("status",["open","awaiting_payment"]).order("updated_at",{ascending:false}).limit(8),
+    rpc<any[]>("get_sales_report",{p_from:new Date(Date.now()-7*86400000).toISOString(),p_to:new Date().toISOString()})
+   ]);
+   setMetrics(m);setCarts(c.data||[]);setRecent((s||[]).slice(0,6));
+  }catch(e){notify(messageOf(e));}finally{setLoading(false);}}
+ useEffect(()=>{void load();},[reloadKey]);
+ useEffect(()=>{if(!supabase)return;const ch=supabase.channel("northstar-live-overview")
+   .on("postgres_changes",{event:"*",schema:"public",table:"sales"},()=>void load())
+   .on("postgres_changes",{event:"*",schema:"public",table:"carts"},()=>void load())
+   .on("postgres_changes",{event:"*",schema:"public",table:"payments"},()=>void load())
+   .on("postgres_changes",{event:"*",schema:"public",table:"inventory"},()=>void load())
+   .subscribe(s=>setLive(s==="SUBSCRIBED"));
+   return()=>{void supabase.removeChannel(ch);};
+ },[]);
+ if(loading)return <div className="page-loading">Loading store figures…</div>;
+ const cards=[["SALES · 30 DAYS",money(metrics?.revenue),Wallet],["GROSS PROFIT",money(metrics?.gross_profit),TrendingUp],["TRANSACTIONS",Number(metrics?.sales_count||0).toLocaleString(),Activity],["LOW STOCK ITEMS",Number(metrics?.low_stock_count||0).toLocaleString(),AlertTriangle]];
+ return <div className="page-stack">
+  <div className="welcome premium-welcome"><div><span className="kicker">YOUR STORE AT A GLANCE</span><h2>Good business starts with a clear view.</h2><p>Figures are calculated from confirmed sales and live inventory.</p></div><div className="welcome-icon"><Boxes size={25}/></div></div>
+  <div className="stats">{cards.map(([label,value,Icon]:any)=><div className="stat" key={label}><div><span>{label}</span><Icon size={18}/></div><strong>{value}</strong><small>{label==="GROSS PROFIT"?"Revenue less recorded product cost":label==="LOW STOCK ITEMS"?"At or below reorder level":"From confirmed transactions"}</small></div>)}</div>
+  <div className="split-panels">
+   <Panel><div className="panel-head"><div><h3>Recent sales</h3><p>Last 7 days</p></div><Pill tone={live?"positive":"neutral"}>{live?"● LIVE":"UPDATING"}</Pill></div>
+    {recent.length?<div className="simple-list">{recent.map((s:any)=><div className="simple-row" key={s.sale_id}><div><b>{s.receipt_number}</b><small>{s.cashier_name||"Cashier"} · {dateTime(s.completed_at)}</small></div><div className="align-right"><b>{money(s.total)}</b><small>{s.payment_method?.replace("_"," ")||"—"}</small></div></div>)}</div>:<Empty>No completed sales in this period.</Empty>}
+   </Panel>
+   <Panel><div className="panel-head"><div><h3>Live checkout activity</h3><p>Open and awaiting-payment baskets</p></div><Activity size={18}/></div>
+    {carts.length?<div className="simple-list">{carts.map(c=><div className="simple-row" key={c.id}><div><b>Checkout · {c.id.slice(0,8).toUpperCase()}</b><small>{dateTime(c.updated_at)}</small></div><Pill tone={c.status==="awaiting_payment"?"warning":"positive"}>{c.status.replace("_"," ")}</Pill></div>)}</div>:<Empty>No active checkouts right now.</Empty>}
+   </Panel>
+  </div>
+  <div className="dashboard-foot"><span><ShieldCheck size={15}/> Database-backed figures</span><span><Clock3 size={15}/> Africa/Lagos reporting timezone</span><button onClick={()=>void load()}><RefreshCw size={14}/> Refresh</button></div>
+ </div>;
+}
+
+type Product={id:string;sku:string;barcode:string|null;name:string;description:string|null;category_id:string|null;supplier_id:string|null;unit:string;selling_price:number;reorder_level:number;status:string;};
+const blankProduct={id:"",sku:"",barcode:"",name:"",description:"",category_id:"",supplier_id:"",unit:"piece",selling_price:"",cost_price:"",reorder_level:"0",initial_stock:"0"};
+export function ProductsPage({notify,reloadKey}:Props){
+ const [products,setProducts]=useState<Product[]>([]),[cats,setCats]=useState<any[]>([]),[suppliers,setSuppliers]=useState<any[]>([]),[costs,setCosts]=useState<Record<string,number>>({}),[stock,setStock]=useState<Record<string,number>>({});
+ const [form,setForm]=useState<any>(blankProduct),[open,setOpen]=useState(false),[search,setSearch]=useState(""),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false);
+ async function load(){if(!supabase)return;try{
+  const [p,c,s,i,pc]=await Promise.all([
+   supabase.from("products").select("*").order("name"),
+   supabase.from("categories").select("id,name").order("name"),
+   supabase.from("suppliers").select("id,name").eq("is_active",true).order("name"),
+   supabase.from("inventory").select("product_id,quantity_on_hand,quantity_reserved"),
+   supabase.from("product_costs").select("product_id,cost_price")
+  ]);
+  if(p.error)throw p.error;if(c.error)throw c.error;if(s.error)throw s.error;if(i.error)throw i.error;
+  setProducts((p.data||[]) as Product[]);setCats(c.data||[]);setSuppliers(s.data||[]);
+  setStock(Object.fromEntries((i.data||[]).map((x:any)=>[x.product_id,Number(x.quantity_on_hand)-Number(x.quantity_reserved)])));
+  if(!pc.error)setCosts(Object.fromEntries((pc.data||[]).map((x:any)=>[x.product_id,Number(x.cost_price)])));
+ }catch(e){notify(messageOf(e));}finally{setLoading(false);}}
+ useEffect(()=>{void load();},[reloadKey]);
+ const filtered=products.filter(p=>[p.name,p.sku,p.barcode||""].some(v=>v.toLowerCase().includes(search.toLowerCase())));
+ function edit(p?:Product){setForm(p?{id:p.id,sku:p.sku,barcode:p.barcode||"",name:p.name,description:p.description||"",category_id:p.category_id||"",supplier_id:p.supplier_id||"",unit:p.unit,selling_price:String(p.selling_price),cost_price:String(costs[p.id]??""),reorder_level:String(p.reorder_level),initial_stock:"0"}:{...blankProduct});setOpen(true);}
+ async function save(e:FormEvent){e.preventDefault();setSaving(true);try{
+  await rpc("upsert_product",{p_product_id:form.id||null,p_sku:form.sku,p_barcode:form.barcode||null,p_name:form.name,p_description:form.description||null,p_category_id:form.category_id||null,p_supplier_id:form.supplier_id||null,p_unit:form.unit,p_selling_price:Number(form.selling_price),p_cost_price:Number(form.cost_price),p_reorder_level:Number(form.reorder_level),p_initial_stock:Number(form.initial_stock||0)});
+  setOpen(false);notify("Product saved.");await load();
+ }catch(e){notify(messageOf(e));}finally{setSaving(false);}}
+ async function archive(p:Product){if(!window.confirm((p.status==="active"?"Archive ":"Restore ")+p.name+"?"))return;try{await rpc("set_product_archived",{p_product_id:p.id,p_archived:p.status==="active"});notify("Product status updated.");await load();}catch(e){notify(messageOf(e));}}
+ if(loading)return <div className="page-loading">Loading product catalogue…</div>;
+ return <div className="page-stack">
+  <Heading title="Product catalogue" sub="Manage product names, prices, categories and supplier details." action={<Btn kind="primary" onClick={()=>edit()}><Plus size={15}/> Add product</Btn>}/>
+  <Panel><div className="table-toolbar"><div className="search"><Search size={16}/><input placeholder="Search name, SKU or barcode…" value={search} onChange={e=>setSearch(e.target.value)}/></div><span className="chip">{filtered.length} products</span></div>
+  <div className="table-scroll"><table className="pro-table"><thead><tr><th>PRODUCT</th><th>SKU / BARCODE</th><th>SELLING PRICE</th><th>AVAILABLE</th><th>STATUS</th><th></th></tr></thead><tbody>{filtered.map(p=><tr key={p.id}><td><b>{p.name}</b><small>{p.unit}</small></td><td>{p.sku}<small>{p.barcode||"No barcode"}</small></td><td>{money(p.selling_price)}{costs[p.id]!==undefined&&<small>Cost {money(costs[p.id])}</small>}</td><td>{stock[p.id]??0}</td><td><Pill tone={p.status==="active"?"positive":"neutral"}>{p.status}</Pill></td><td><button className="row-action" onClick={()=>edit(p)}>Edit</button><button className="row-action" onClick={()=>void archive(p)}>{p.status==="active"?"Archive":"Restore"}</button></td></tr>)}</tbody></table>{!filtered.length&&<Empty>No products match your search.</Empty>}</div></Panel>
+  {open&&<div className="modal-backdrop"><form className="modal-card wide" onSubmit={save}><div className="modal-head"><div><span className="kicker">PRODUCT DETAILS</span><h2>{form.id?"Edit product":"Add a product"}</h2></div><button type="button" className="icon-button" onClick={()=>setOpen(false)}>×</button></div>
+   <div className="form-grid"><div><label className="field-label">PRODUCT NAME</label><input className="form-input" required value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></div><div><label className="field-label">SKU</label><input className="form-input" required value={form.sku} onChange={e=>setForm({...form,sku:e.target.value})}/></div><div><label className="field-label">BARCODE</label><input className="form-input" value={form.barcode} onChange={e=>setForm({...form,barcode:e.target.value})}/></div><div><label className="field-label">UNIT</label><input className="form-input" value={form.unit} onChange={e=>setForm({...form,unit:e.target.value})}/></div>
+   <div><label className="field-label">SELLING PRICE (₦)</label><input className="form-input" type="number" min="0" step=".01" required value={form.selling_price} onChange={e=>setForm({...form,selling_price:e.target.value})}/></div><div><label className="field-label">COST PRICE (₦)</label><input className="form-input" type="number" min="0" step=".01" required value={form.cost_price} onChange={e=>setForm({...form,cost_price:e.target.value})}/></div>
+   <div><label className="field-label">CATEGORY</label><select className="form-input" value={form.category_id} onChange={e=>setForm({...form,category_id:e.target.value})}><option value="">Uncategorised</option>{cats.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></div><div><label className="field-label">SUPPLIER</label><select className="form-input" value={form.supplier_id} onChange={e=>setForm({...form,supplier_id:e.target.value})}><option value="">No supplier</option>{suppliers.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
+   <div><label className="field-label">REORDER LEVEL</label><input className="form-input" type="number" min="0" step=".01" value={form.reorder_level} onChange={e=>setForm({...form,reorder_level:e.target.value})}/></div>{!form.id&&<div><label className="field-label">OPENING STOCK</label><input className="form-input" type="number" min="0" step=".01" value={form.initial_stock} onChange={e=>setForm({...form,initial_stock:e.target.value})}/></div>}</div>
+   <div><label className="field-label">DESCRIPTION</label><textarea className="form-input" rows={2} value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/></div>
+   <button className="primary full modal-submit" disabled={saving}>{saving?"Saving…":"Save product"}</button>
+  </form></div>}
+ </div>;
+}
+
+export function InventoryPage({notify,reloadKey}:Props){
+ const [items,setItems]=useState<any[]>([]),[loading,setLoading]=useState(true),[search,setSearch]=useState(""),[target,setTarget]=useState<any>(null),[delta,setDelta]=useState(""),[reason,setReason]=useState(""),[cost,setCost]=useState(""),[busy,setBusy]=useState(false);
+ async function load(){if(!supabase)return;const {data,error}=await supabase.from("inventory").select("product_id,quantity_on_hand,quantity_reserved,updated_at,products(name,sku,reorder_level,unit)").order("updated_at",{ascending:false});if(error)notify(messageOf(error));else setItems(data||[]);setLoading(false);}
+ useEffect(()=>{void load();},[reloadKey]);
+ const filtered=items.filter(x=>[x.products?.name||"",x.products?.sku||""].some(v=>v.toLowerCase().includes(search.toLowerCase())));
+ async function adjust(e:FormEvent){e.preventDefault();if(!target)return;setBusy(true);try{await rpc("adjust_stock",{p_product_id:target.product_id,p_quantity_delta:Number(delta),p_reason:reason,p_unit_cost:cost?Number(cost):null});notify("Stock adjustment recorded.");setTarget(null);setDelta("");setReason("");setCost("");await load();}catch(e){notify(messageOf(e));}finally{setBusy(false);}}
+ if(loading)return <div className="page-loading">Loading inventory…</div>;
+ const low=items.filter(x=>Number(x.quantity_on_hand)-Number(x.quantity_reserved)<=Number(x.products?.reorder_level||0));
+ return <div className="page-stack"><Heading title="Inventory control" sub="Available stock, reservations and adjustment history." action={<span className="chip">{low.length} low-stock items</span>}/>
+ <div className="stats compact-stats"><div className="stat"><div><span>PRODUCTS TRACKED</span><Package/></div><strong>{items.length}</strong><small>With inventory records</small></div><div className="stat"><div><span>LOW STOCK</span><AlertTriangle/></div><strong>{low.length}</strong><small>At or below reorder level</small></div><div className="stat"><div><span>UNITS RESERVED</span><Boxes/></div><strong>{items.reduce((n,x)=>n+Number(x.quantity_reserved),0)}</strong><small>Held in active baskets</small></div></div>
+ <Panel><div className="table-toolbar"><div className="search"><Search size={16}/><input placeholder="Search product or SKU…" value={search} onChange={e=>setSearch(e.target.value)}/></div></div><div className="table-scroll"><table className="pro-table"><thead><tr><th>PRODUCT</th><th>ON HAND</th><th>RESERVED</th><th>AVAILABLE</th><th>REORDER LEVEL</th><th>STATUS</th><th></th></tr></thead><tbody>{filtered.map(x=>{const available=Number(x.quantity_on_hand)-Number(x.quantity_reserved),isLow=available<=Number(x.products?.reorder_level||0);return <tr key={x.product_id}><td><b>{x.products?.name}</b><small>{x.products?.sku}</small></td><td>{x.quantity_on_hand}</td><td>{x.quantity_reserved}</td><td><b>{available}</b></td><td>{x.products?.reorder_level}</td><td><Pill tone={isLow?"warning":"positive"}>{isLow?"Low stock":"Healthy"}</Pill></td><td><button className="row-action" onClick={()=>{setTarget(x);setDelta("");setReason("");}}>Adjust</button></td></tr>})}</tbody></table>{!filtered.length&&<Empty>No inventory records.</Empty>}</div></Panel>
+ {target&&<div className="modal-backdrop"><form className="modal-card compact" onSubmit={adjust}><div className="modal-head"><div><span className="kicker">STOCK ADJUSTMENT</span><h2>{target.products?.name}</h2></div><button type="button" className="icon-button" onClick={()=>setTarget(null)}>×</button></div><p className="form-hint">Current on-hand quantity: {target.quantity_on_hand}. Negative adjustments cannot reduce stock below reserved units.</p><label className="field-label">QUANTITY CHANGE (+ / −)</label><input className="form-input" type="number" step=".01" required value={delta} onChange={e=>setDelta(e.target.value)}/><label className="field-label">REASON</label><input className="form-input" required value={reason} onChange={e=>setReason(e.target.value)} placeholder="Delivery, damage, stock count…"/><label className="field-label">UNIT COST (OPTIONAL)</label><input className="form-input" type="number" min="0" step=".01" value={cost} onChange={e=>setCost(e.target.value)}/><button className="primary full modal-submit" disabled={busy}>{busy?"Saving…":"Record adjustment"}</button></form></div>}
+ </div>;
+}
+
+export function SalesPage({notify,reloadKey}:Props){
+ const [sales,setSales]=useState<any[]>([]),[loading,setLoading]=useState(true),[range,setRange]=useState("30");
+ async function load(){try{const to=new Date(),from=new Date(Date.now()-Number(range)*86400000);setSales(await rpc<any[]>("get_sales_report",{p_from:from.toISOString(),p_to:to.toISOString()}));}catch(e){notify(messageOf(e));}finally{setLoading(false);}}
+ useEffect(()=>{void load();},[range,reloadKey]);
+ async function refund(s:any){const amount=window.prompt("Refund amount (₦)",String(s.total));if(amount===null)return;const reason=window.prompt("Reason for refund");if(!reason?.trim())return;try{await rpc("request_refund",{p_sale_id:s.sale_id,p_amount:Number(amount),p_reason:reason.trim()});notify("Refund request submitted for approval.");}catch(e){notify(messageOf(e));}}
+ return <div className="page-stack"><Heading title="Sales ledger" sub="Completed transactions and payment records." action={<select className="form-select" value={range} onChange={e=>setRange(e.target.value)}><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select>}/>
+ <Panel><div className="table-scroll"><table className="pro-table"><thead><tr><th>RECEIPT</th><th>CASHIER</th><th>DATE</th><th>PAYMENT</th><th>TOTAL</th><th>STATUS</th><th></th></tr></thead><tbody>{sales.map(s=><tr key={s.sale_id}><td><b>{s.receipt_number}</b></td><td>{s.cashier_name||"—"}</td><td>{dateTime(s.completed_at)}</td><td>{s.payment_method?.replace("_"," ")||"—"}<small>{s.payment_status||"—"}</small></td><td><b>{money(s.total)}</b></td><td><Pill tone={s.status==="completed"?"positive":"warning"}>{s.status?.replace("_"," ")}</Pill></td><td><button className="row-action" onClick={()=>void refund(s)} disabled={!["completed","partially_refunded"].includes(s.status)}>Request refund</button></td></tr>)}</tbody></table>{!loading&&!sales.length&&<Empty>No sales in this period.</Empty>}{loading&&<Empty>Loading sales…</Empty>}</div></Panel></div>;
+}
+
+export function PaymentsPage({notify,reloadKey}:Props){
+ const [payments,setPayments]=useState<any[]>([]),[loading,setLoading]=useState(true),[busy,setBusy]=useState<string|null>(null);
+ async function load(){try{setPayments(await rpc<any[]>("get_pending_payment_queue"));}catch(e){notify(messageOf(e));}finally{setLoading(false);}}
+ useEffect(()=>{void load();},[reloadKey]);
+ async function decide(p:any,decision:"confirmed"|"failed"){const reference=window.prompt("Confirm the reference shown in your bank/POS app (not a screenshot):",p.reference||"");if(reference===null)return;const note=window.prompt("Verification note (e.g. checked bank credit / terminal batch)");if(note===null)return;setBusy(p.payment_id);try{await rpc("verify_sale_payment",{p_payment_id:p.payment_id,p_decision:decision,p_provider_reference:reference.trim()||null,p_evidence_note:note.trim()});notify(decision==="confirmed"?"Payment confirmed. Stock has been deducted.":"Payment rejected. Reserved stock has been released.");await load();}catch(e){notify(messageOf(e));}finally{setBusy(null);}}
+ return <div className="page-stack"><Heading title="Payment verification" sub="Transfer and POS sales stay pending until a supervisor verifies actual funds." action={<Pill tone="warning">{payments.length} awaiting review</Pill>}/>
+ <div className="notice-panel"><ShieldCheck size={18}/><p><b>Never confirm from a screenshot alone.</b> Check the actual bank credit or POS terminal/batch record. Confirmation completes the sale and deducts stock.</p></div>
+ <Panel><div className="table-scroll"><table className="pro-table"><thead><tr><th>RECEIPT</th><th>CASHIER</th><th>METHOD</th><th>REFERENCE</th><th>AMOUNT</th><th>SUBMITTED</th><th>ACTION</th></tr></thead><tbody>{payments.map(p=><tr key={p.payment_id}><td><b>{p.receipt_number}</b></td><td>{p.cashier_name}</td><td>{p.method?.replace("_"," ")}</td><td>{p.reference||"Not supplied"}</td><td><b>{money(p.amount)}</b></td><td>{dateTime(p.created_at)}</td><td className="actions-cell"><button className="row-action positive-text" disabled={!!busy} onClick={()=>void decide(p,"confirmed")}>{busy===p.payment_id?"Working…":"Confirm"}</button><button className="row-action danger-text" disabled={!!busy} onClick={()=>void decide(p,"failed")}>Reject</button></td></tr>)}</tbody></table>{!loading&&!payments.length&&<Empty>There are no pending payments.</Empty>}{loading&&<Empty>Loading payment queue…</Empty>}</div></Panel></div>;
+}
