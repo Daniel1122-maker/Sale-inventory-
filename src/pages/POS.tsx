@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Barcode, CheckCircle2, CircleDollarSign, CreditCard, Plus, Printer, Search, ShieldCheck, ShoppingCart, Smartphone, Trash2, Wallet } from "lucide-react";
+import { Barcode, CheckCircle2, CreditCard, Plus, Printer, Search, ShieldCheck, ShoppingCart, Smartphone, Trash2, Wallet } from "lucide-react";
 import { dateTime, money, messageOf, rpc } from "../lib/queries";
 import { supabase } from "../lib/supabase";
 
@@ -18,8 +18,6 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
   const [payOpen,setPayOpen]=useState(false);
   const [method,setMethod]=useState("cash");
   const [reference,setReference]=useState("");
-  const [tendered,setTendered]=useState("");
-  const [notes,setNotes]=useState("");
   const [receipt,setReceipt]=useState<any>(null);
   const [drawerOpen,setDrawerOpen]=useState(false);
   const [closeDrawerOpen,setCloseDrawerOpen]=useState(false);
@@ -107,9 +105,9 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
     try {
       const result=await rpc<any>("create_sale_from_cart",{
         p_cart_id:cartId,p_method:method,p_reference:reference.trim()||null,
-        p_notes:notes.trim()||null,p_amount_tendered:method==="cash"?Number(tendered):null
+        p_notes:null,p_amount_tendered:method==="cash"?total:null
       });
-      setReceipt({...result,items:[...items],payment_method:method,created_at:new Date().toISOString()}); setPayOpen(false); setReference(""); setTendered(""); setNotes("");
+      setReceipt({...result,items:[...items],payment_method:method,created_at:new Date().toISOString()}); setPayOpen(false); setReference("");
       await loadCart();
       if(result.status==="completed") notify("Payment accepted. Receipt "+result.receipt_number);
       else notify("Sale created. A supervisor must verify the payment before stock is deducted.");
@@ -157,12 +155,11 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
       <div className="payment-total"><small>AMOUNT DUE</small><strong>{money(total)}</strong></div>
       <label className="field-label">PAYMENT METHOD</label>
       <div className="payment-methods">
-        {[["cash","Cash",Wallet],["bank_transfer","Transfer",Smartphone],["pos_card","POS / Card",CreditCard],["other","Other",CircleDollarSign]].map(([v,l,I]:any)=><button key={v} className={method===v?"method-option selected":"method-option"} onClick={()=>setMethod(v)}><I size={18}/>{l}</button>)}
+        {[["cash","Cash",Wallet],["bank_transfer","Transfer",Smartphone],["pos_card","POS / Card",CreditCard]].map(([v,l,I]:any)=><button key={v} className={method===v?"method-option selected":"method-option"} onClick={()=>setMethod(v)}><I size={18}/>{l}</button>)}
       </div>
-      {method==="cash"?<><label className="field-label">CASH RECEIVED</label><input className="form-input" type="number" min={total} step="0.01" value={tendered} onChange={e=>setTendered(e.target.value)} placeholder="Enter amount received"/><div className="change-line"><span>Change due</span><b>{money(Math.max(0,Number(tendered||0)-total))}</b></div>{!session&&<p className="form-hint warning">Open a cash drawer session before taking cash.</p>}</>
+      {method==="cash"?<>{!session&&<p className="form-hint warning">Open a cash drawer session before taking cash.</p>}</>
       :<><label className="field-label">TRANSACTION REFERENCE</label><input className="form-input" value={reference} onChange={e=>setReference(e.target.value)} placeholder="Bank / POS transaction reference"/><p className="form-hint">This sale remains pending until a supervisor checks the payment in the bank or POS terminal. A screenshot alone is not proof.</p></>}
-      <label className="field-label">NOTE (OPTIONAL)</label><input className="form-input" value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Optional note"/>
-      <button className="primary full modal-submit" disabled={busy||!session&&method==="cash"||method==="cash"&&Number(tendered)<total||!["cash","other"].includes(method)&&reference.trim().length<3} onClick={checkout}>{busy?"Processing…":method==="cash"?"Confirm cash received":"Submit for payment verification"} <span>→</span></button>
+      <button className="primary full modal-submit" disabled={busy||(!session&&method==="cash")||(method!=="cash"&&reference.trim().length<3)} onClick={checkout}>{busy?"Processing…":method==="cash"?"Confirm cash received":"Submit for payment verification"} <span>→</span></button>
     </div></div>}
 
     {closeDrawerOpen&&<div className="modal-backdrop"><form className="modal-card compact" onSubmit={e=>{e.preventDefault();void closeDrawer();}}><div className="modal-head"><div><span className="kicker">CASH CONTROL</span><h2>Close cash drawer</h2></div><button type="button" className="icon-button" onClick={()=>setCloseDrawerOpen(false)}>×</button></div><p className="form-hint">Count the physical cash in the drawer. The system will compare it with the expected amount from recorded cash sales.</p><label className="field-label">CASH COUNTED (₦)</label><input className="form-input" type="number" min="0" step=".01" required value={closingCount} onChange={e=>setClosingCount(e.target.value)}/><button className="primary full modal-submit" disabled={busy}>{busy?"Closing…":"Close drawer and reconcile"}</button></form></div>}\n    {drawerOpen&&<div className="modal-backdrop"><div className="modal-card compact"><div className="modal-head"><div><span className="kicker">CASH CONTROL</span><h2>Open cash drawer</h2></div><button className="icon-button" onClick={()=>setDrawerOpen(false)}>×</button></div><label className="field-label">OPENING FLOAT (₦)</label><input className="form-input" type="number" min="0" value={floatAmount} onChange={e=>setFloatAmount(e.target.value)}/><button className="primary full modal-submit" disabled={busy} onClick={openDrawer}>Open drawer</button></div></div>}
