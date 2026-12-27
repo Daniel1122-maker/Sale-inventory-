@@ -50,3 +50,6 @@
 .revenue-visibility{border:0;background:transparent;color:#8a9a79;display:grid;place-items:center;padding:0}
 .revenue-visibility:hover{color:#3f5732}
 @media(max-width:720px){.floating-calculator{right:14px;bottom:16px}.calculator-launch{width:45px;height:45px}.day-picker{max-width:150px}.section-title{gap:8px;align-items:flex-start}.section-title .day-picker{margin-top:3px}}
+
+/* Let the remaining dashboard metrics fill the row after removing gross profit. */
+.stats{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
