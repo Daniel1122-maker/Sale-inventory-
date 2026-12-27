@@ -64,7 +64,7 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
     try {
       const existing=items.find(x=>x.product_id===p.id);
       await rpc("add_cart_item",{p_cart_id:cartId,p_product_id:p.id,p_quantity:Number(existing?.quantity||0)+1});
-      const {data,error}=await supabase!.from("cart_items").select("id,product_id,quantity,unit_price,products(name,sku)").eq("cart_id",cartId).order("created_at");
+      const {data,error}=await supabase!.from("cart_items").select("id,product_id,quantity,unit_price,products(name,sku)").eq("cart_id",cartId).eq("is_removed",false).order("created_at");
       if(error) throw error;
       setItems((data||[]) as unknown as CartItem[]);
     } catch(e) { notify(messageOf(e)); }
