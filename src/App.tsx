@@ -64,7 +64,7 @@ export default function App(){
    {key:"settings",label:"Account settings",icon:Users,show:role==="owner"}
   ];
   return base.filter(x=>x.show);
- },[management,canManage]);
+ },[management,canManage,role]);
 
  if(booting)return <div className="center"><div className="mark">N</div><p>Loading your secure workspace…</p></div>;
  if(!isSupabaseConfigured)return <div className="center"><div className="mark">N</div><h2>Connect your store database</h2><p>Add the Supabase project URL and publishable key to the deployment environment. Never use a secret/service-role key in the browser.</p><code>VITE_SUPABASE_URL</code><code>VITE_SUPABASE_ANON_KEY</code></div>;
