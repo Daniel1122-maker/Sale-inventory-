@@ -14,27 +14,15 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
   const [search,setSearch]=useState("");
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState(false);
-  const [session,setSession]=useState<any>(null);
   const [payOpen,setPayOpen]=useState(false);
   const [method,setMethod]=useState("cash");
-  const [reference,setReference]=useState("");
   const [receipt,setReceipt]=useState<any>(null);
-  const [drawerOpen,setDrawerOpen]=useState(false);
-  const [closeDrawerOpen,setCloseDrawerOpen]=useState(false);
-  const [floatAmount,setFloatAmount]=useState("0");
-  const [closingCount,setClosingCount]=useState("");
 
   async function loadProducts() {
     if (!supabase) return;
     const {data,error}=await supabase.from("products").select("id,name,sku,barcode,selling_price,unit,image_url").eq("status","active").order("name").limit(500);
     if(error) throw error;
     setProducts((data||[]) as Product[]);
-  }
-  async function loadCashSession() {
-    if (!supabase) return;
-    const {data,error}=await supabase.from("cash_sessions").select("*").eq("cashier_id",profile.id).eq("status","open").order("opened_at",{ascending:false}).limit(1).maybeSingle();
-    if(error) throw error;
-    setSession(data);
   }
   async function loadCart() {
     if (!supabase) return;
@@ -47,7 +35,7 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
   }
   async function refresh() {
     setLoading(true);
-    try { await Promise.all([loadProducts(),loadCashSession(),loadCart()]); }
+    try { await Promise.all([loadProducts(),loadCart()]); }
     catch(e) { notify(messageOf(e)); }
     finally { setLoading(false); }
   }
@@ -79,35 +67,15 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
     } catch(e) { notify(messageOf(e)); }
     finally { setBusy(false); }
   }
-  async function openDrawer() {
-    setBusy(true);
-    try {
-      await rpc("open_cash_session",{p_opening_float:Number(floatAmount||0)});
-      await loadCashSession(); setDrawerOpen(false); notify("Cash drawer session opened.");
-    } catch(e) { notify(messageOf(e)); }
-    finally { setBusy(false); }
-  }
-  async function closeDrawer() {
-    if(!session) return;
-    const counted=Number(closingCount);
-    if(!closingCount||counted<0) { notify("Enter the cash counted in the drawer."); return; }
-    setBusy(true);
-    try {
-      const result=await rpc<any>("close_cash_session",{p_session_id:session.id,p_closing_count:counted});
-      notify("Drawer closed. Expected "+money(result.expected_cash)+", variance "+money(result.variance)+".");
-      setSession(null); setClosingCount(""); setCloseDrawerOpen(false);
-    } catch(e) { notify(messageOf(e)); }
-    finally { setBusy(false); }
-  }
   async function checkout() {
     if(!cartId||!items.length) return;
     setBusy(true);
     try {
       const result=await rpc<any>("create_sale_from_cart",{
-        p_cart_id:cartId,p_method:method,p_reference:reference.trim()||null,
+        p_cart_id:cartId,p_method:method,p_reference:null,
         p_notes:null,p_amount_tendered:method==="cash"?total:null
       });
-      setReceipt({...result,items:[...items],payment_method:method,created_at:new Date().toISOString()}); setPayOpen(false); setReference("");
+      setReceipt({...result,items:[...items],payment_method:method,created_at:new Date().toISOString()}); setPayOpen(false);
       await loadCart();
       if(result.status==="completed") notify("Payment accepted. Receipt "+result.receipt_number);
       else notify("Sale created. A supervisor must verify the payment before stock is deducted.");
@@ -132,10 +100,6 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
     </section>
     <aside className="pos-checkout">
       <div className="checkout-heading"><div><span className="kicker">ACTIVE CHECKOUT</span><h2>Current sale</h2><small>Cashier: {profile.full_name||"Staff"}</small></div><span className="chip">{count} items</span></div>
-      <div className="drawer-strip">
-        <span className={session?"drawer-dot on":"drawer-dot"}/><div><b>{session?"Cash drawer open":"Cash drawer closed"}</b><small>{session?"Session started "+new Date(session.opened_at).toLocaleTimeString("en-NG",{hour:"2-digit",minute:"2-digit"}):"Open a drawer session to accept cash."}</small></div>
-        {!session?<button className="text-button" onClick={()=>setDrawerOpen(true)}>Open</button>:<button className="text-button" onClick={()=>setCloseDrawerOpen(true)}>Close drawer</button>}
-      </div>
       <div className="checkout-items">
         {items.map(item=><div className="checkout-item" key={item.id}>
           <div><b>{item.products?.name||"Product"}</b><small>{money(item.unit_price)} each</small></div>
@@ -157,12 +121,9 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
       <div className="payment-methods">
         {[["cash","Cash",Wallet],["bank_transfer","Transfer",Smartphone],["pos_card","POS / Card",CreditCard]].map(([v,l,I]:any)=><button key={v} className={method===v?"method-option selected":"method-option"} onClick={()=>setMethod(v)}><I size={18}/>{l}</button>)}
       </div>
-      {method==="cash"?<>{!session&&<p className="form-hint warning">Open a cash drawer session before taking cash.</p>}</>
-      :<><label className="field-label">TRANSACTION REFERENCE</label><input className="form-input" value={reference} onChange={e=>setReference(e.target.value)} placeholder="Bank / POS transaction reference"/><p className="form-hint">This sale remains pending until a supervisor checks the payment in the bank or POS terminal. A screenshot alone is not proof.</p></>}
-      <button className="primary full modal-submit" disabled={busy||(!session&&method==="cash")||(method!=="cash"&&reference.trim().length<3)} onClick={checkout}>{busy?"Processing…":method==="cash"?"Confirm cash received":"Submit for payment verification"} <span>→</span></button>
+      <p className="form-hint">{method==="cash"?"Cash payment is recorded immediately.":"A supervisor must verify the bank transfer or POS payment before the sale is completed."}</p>
+      <button className="primary full modal-submit" disabled={busy} onClick={checkout}>{busy?"Processing…":method==="cash"?"Confirm cash received":"Submit for payment verification"} <span>→</span></button>
     </div></div>}
-
-    {closeDrawerOpen&&<div className="modal-backdrop"><form className="modal-card compact" onSubmit={e=>{e.preventDefault();void closeDrawer();}}><div className="modal-head"><div><span className="kicker">CASH CONTROL</span><h2>Close cash drawer</h2></div><button type="button" className="icon-button" onClick={()=>setCloseDrawerOpen(false)}>×</button></div><p className="form-hint">Count the physical cash in the drawer. The system will compare it with the expected amount from recorded cash sales.</p><label className="field-label">CASH COUNTED (₦)</label><input className="form-input" type="number" min="0" step=".01" required value={closingCount} onChange={e=>setClosingCount(e.target.value)}/><button className="primary full modal-submit" disabled={busy}>{busy?"Closing…":"Close drawer and reconcile"}</button></form></div>}\n    {drawerOpen&&<div className="modal-backdrop"><div className="modal-card compact"><div className="modal-head"><div><span className="kicker">CASH CONTROL</span><h2>Open cash drawer</h2></div><button className="icon-button" onClick={()=>setDrawerOpen(false)}>×</button></div><label className="field-label">OPENING FLOAT (₦)</label><input className="form-input" type="number" min="0" value={floatAmount} onChange={e=>setFloatAmount(e.target.value)}/><button className="primary full modal-submit" disabled={busy} onClick={openDrawer}>Open drawer</button></div></div>}
 
     {receipt&&<div className="modal-backdrop"><div className="modal-card compact receipt-card"><div className="receipt-mark"><CheckCircle2 size={30}/></div><span className="kicker">SALE RECORDED</span><h2>{receipt.status==="completed"?"Payment successful":"Payment awaiting verification"}</h2><div className="receipt-number">{receipt.receipt_number}</div><div className="receipt-lines">{(receipt.items||[]).map((x:CartItem)=><div key={x.id}><span>{x.products?.name||"Product"} × {x.quantity}</span><b>{money(Number(x.unit_price)*Number(x.quantity))}</b></div>)}</div><strong className="receipt-total">{money(receipt.total)}</strong><p>{receipt.payment_method?.replace("_"," ")} · {dateTime(receipt.created_at)}</p>{receipt.change_due>0&&<p>Change due: {money(receipt.change_due)}</p>}<p className="form-hint">{receipt.status==="completed"?"This sale is complete and stock has been deducted.":"Do not release goods until a supervisor confirms the payment."}</p><div className="receipt-actions"><button className="secondary" onClick={()=>setReceipt(null)}>New sale</button><button className="primary" onClick={printReceipt}><Printer size={15}/> Print</button></div></div></div>}
   </div>;
