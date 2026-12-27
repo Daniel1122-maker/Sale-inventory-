@@ -42,7 +42,7 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
     let id = await rpc<string|null>("get_open_cart");
     if (!id) id=await rpc<string>("start_cart",{p_device_id:null});
     setCartId(id);
-    const {data,error}=await supabase.from("cart_items").select("id,product_id,quantity,unit_price,products(name,sku)").eq("cart_id",id).order("created_at");
+    const {data,error}=await supabase.from("cart_items").select("id,product_id,quantity,unit_price,products(name,sku)").eq("cart_id",id).eq("is_removed",false).order("created_at");
     if(error) throw error;
     setItems((data||[]) as unknown as CartItem[]);
   }
