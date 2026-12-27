@@ -3,7 +3,7 @@ import { Barcode, CheckCircle2, CircleDollarSign, CreditCard, Plus, Printer, Sea
 import { dateTime, money, messageOf, rpc } from "../lib/queries";
 import { supabase } from "../lib/supabase";
 
-type Product = { id:string; name:string; sku:string; barcode:string|null; selling_price:number; unit:string };
+type Product = { id:string; name:string; sku:string; barcode:string|null; selling_price:number; unit:string; image_url:string|null };
 type CartItem = { id:string; product_id:string; quantity:number; unit_price:number; products?:{name:string;sku:string} };
 type Profile = { id:string; full_name:string|null; role:string };
 
@@ -28,7 +28,7 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
 
   async function loadProducts() {
     if (!supabase) return;
-    const {data,error}=await supabase.from("products").select("id,name,sku,barcode,selling_price,unit").eq("status","active").order("name").limit(500);
+    const {data,error}=await supabase.from("products").select("id,name,sku,barcode,selling_price,unit,image_url").eq("status","active").order("name").limit(500);
     if(error) throw error;
     setProducts((data||[]) as Product[]);
   }
@@ -127,7 +127,7 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
       </div>
       <div className="pos-product-grid">
         {filtered.map(p=><button className="pos-product" key={p.id} onClick={()=>add(p)} disabled={busy}>
-          <span className="product-symbol"><ShoppingCart size={19}/></span><b>{p.name}</b><small>{p.sku}</small><strong>{money(p.selling_price)}</strong><i><Plus size={15}/></i>
+          <span className="product-symbol">{p.image_url?<img src={p.image_url} alt={p.name} style={{width:"100%",height:"100%",objectFit:"cover",borderRadius:10}}/>:<ShoppingCart size={19}/>}</span><b>{p.name}</b><small>{p.sku}</small><strong>{money(p.selling_price)}</strong><i><Plus size={15}/></i>
         </button>)}
       </div>
       {!filtered.length&&<div className="empty-state"><Search/><b>No matching product</b><small>Try another product name or barcode.</small></div>}
