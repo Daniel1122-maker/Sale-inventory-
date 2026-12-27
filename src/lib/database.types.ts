@@ -642,11 +642,13 @@ export type Database = {
         Row: {
           amount: number
           approved_by: string | null
+          cash_session_id: string | null
           completed_at: string | null
           created_at: string
           id: string
           payment_id: string | null
           reason: string
+          refund_method: Database["public"]["Enums"]["payment_method"] | null
           refund_reference: string | null
           requested_by: string
           review_note: string | null
@@ -658,11 +660,13 @@ export type Database = {
         Insert: {
           amount: number
           approved_by?: string | null
+          cash_session_id?: string | null
           completed_at?: string | null
           created_at?: string
           id?: string
           payment_id?: string | null
           reason: string
+          refund_method?: Database["public"]["Enums"]["payment_method"] | null
           refund_reference?: string | null
           requested_by: string
           review_note?: string | null
@@ -673,11 +677,13 @@ export type Database = {
         Update: {
           amount?: number
           approved_by?: string | null
+          cash_session_id?: string | null
           completed_at?: string | null
           created_at?: string
           id?: string
           payment_id?: string | null
           reason?: string
+          refund_method?: Database["public"]["Enums"]["payment_method"] | null
           refund_reference?: string | null
           requested_by?: string
           review_note?: string | null
@@ -691,6 +697,13 @@ export type Database = {
             columns: ["approved_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "refunds_cash_session_id_fkey"
+            columns: ["cash_session_id"]
+            isOneToOne: false
+            referencedRelation: "cash_sessions"
             referencedColumns: ["id"]
           },
           {
@@ -1083,6 +1096,7 @@ export type Database = {
           p_approve: boolean
           p_note?: string
           p_refund_id: string
+          p_refund_method?: Database["public"]["Enums"]["payment_method"]
           p_refund_reference?: string
         }
         Returns: undefined
