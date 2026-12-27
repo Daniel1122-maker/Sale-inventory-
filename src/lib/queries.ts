@@ -13,13 +13,6 @@ export async function rpc<T = any>(name: string, args: Record<string, unknown> =
   return data as T;
 }
 
-export async function rows<T = any>(table: string, query: (builder: any) => any): Promise<T[]> {
-  if (!supabase) throw new Error("Supabase is not configured.");
-  const { data, error } = await query(supabase.from(table));
-  if (error) throw error;
-  return (data ?? []) as T[];
-}
-
 export function messageOf(error: unknown) {
   return error instanceof Error ? error.message : "Something went wrong. Please try again.";
 }
