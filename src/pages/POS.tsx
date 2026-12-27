@@ -78,7 +78,7 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
       setReceipt({...result,items:[...items],payment_method:method,created_at:new Date().toISOString()}); setPayOpen(false);
       await loadCart();
       if(result.status==="completed") notify("Payment accepted. Receipt "+result.receipt_number);
-      else notify("Sale created. A supervisor must verify the payment before stock is deducted.");
+      else notify("Sale recorded successfully. Receipt "+result.receipt_number);
     } catch(e) { notify(messageOf(e)); }
     finally { setBusy(false); }
   }
@@ -121,10 +121,10 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
       <div className="payment-methods">
         {[["cash","Cash",Wallet],["bank_transfer","Transfer",Smartphone],["pos_card","POS / Card",CreditCard]].map(([v,l,I]:any)=><button key={v} className={method===v?"method-option selected":"method-option"} onClick={()=>setMethod(v)}><I size={18}/>{l}</button>)}
       </div>
-      <p className="form-hint">{method==="cash"?"Cash payment is recorded immediately.":"A supervisor must verify the bank transfer or POS payment before the sale is completed."}</p>
-      <button className="primary full modal-submit" disabled={busy} onClick={checkout}>{busy?"Processing…":method==="cash"?"Confirm cash received":"Submit for payment verification"} <span>→</span></button>
+      <p className="form-hint">{"Payment is recorded immediately. Stock is updated once the sale is saved."}</p>
+      <button className="primary full modal-submit" disabled={busy} onClick={checkout}>{busy?"Processing…":"Complete sale"} <span>→</span></button>
     </div></div>}
 
-    {receipt&&<div className="modal-backdrop"><div className="modal-card compact receipt-card"><div className="receipt-mark"><CheckCircle2 size={30}/></div><span className="kicker">SALE RECORDED</span><h2>{receipt.status==="completed"?"Payment successful":"Payment awaiting verification"}</h2><div className="receipt-number">{receipt.receipt_number}</div><div className="receipt-lines">{(receipt.items||[]).map((x:CartItem)=><div key={x.id}><span>{x.products?.name||"Product"} × {x.quantity}</span><b>{money(Number(x.unit_price)*Number(x.quantity))}</b></div>)}</div><strong className="receipt-total">{money(receipt.total)}</strong><p>{receipt.payment_method?.replace("_"," ")} · {dateTime(receipt.created_at)}</p>{receipt.change_due>0&&<p>Change due: {money(receipt.change_due)}</p>}<p className="form-hint">{receipt.status==="completed"?"This sale is complete and stock has been deducted.":"Do not release goods until a supervisor confirms the payment."}</p><div className="receipt-actions"><button className="secondary" onClick={()=>setReceipt(null)}>New sale</button><button className="primary" onClick={printReceipt}><Printer size={15}/> Print</button></div></div></div>}
+    {receipt&&<div className="modal-backdrop"><div className="modal-card compact receipt-card"><div className="receipt-mark"><CheckCircle2 size={30}/></div><span className="kicker">SALE RECORDED</span><h2>{"Payment successful"}</h2><div className="receipt-number">{receipt.receipt_number}</div><div className="receipt-lines">{(receipt.items||[]).map((x:CartItem)=><div key={x.id}><span>{x.products?.name||"Product"} × {x.quantity}</span><b>{money(Number(x.unit_price)*Number(x.quantity))}</b></div>)}</div><strong className="receipt-total">{money(receipt.total)}</strong><p>{receipt.payment_method?.replace("_"," ")} · {dateTime(receipt.created_at)}</p>{receipt.change_due>0&&<p>Change due: {money(receipt.change_due)}</p>}<p className="form-hint">{"This sale is complete and stock has been deducted."}</p><div className="receipt-actions"><button className="secondary" onClick={()=>setReceipt(null)}>New sale</button><button className="primary" onClick={printReceipt}><Printer size={15}/> Print</button></div></div></div>}
   </div>;
 }
