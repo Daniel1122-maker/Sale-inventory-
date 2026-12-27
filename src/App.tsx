@@ -1,6 +1,7 @@
 import { useEffect,useMemo,useState,FormEvent } from "react";
 import { Activity, Boxes, ClipboardList, CreditCard, FileText, LayoutDashboard, LogOut, Package, Receipt, ShieldCheck, ShoppingCart, Users, Wallet, Truck, RotateCcw } from "lucide-react";
 import POS from "./pages/POS";
+import FloatingCalculator from "./components/FloatingCalculator";
 import MySales from "./pages/MySales";
 import BasketApprovals from "./pages/BasketApprovals";
 import { Overview,ProductsPage,InventoryPage,SalesPage,PaymentsPage } from "./pages/ManagementCore";
@@ -90,5 +91,5 @@ export default function App(){
  {page==="cash"&&management&&<CashControlPage notify={notify} reloadKey={reloadKey} userId={profile.id}/>}
  {page==="refunds"&&management&&<RefundsPage notify={notify} reloadKey={reloadKey}/>}
  {page==="audit"&&management&&<AuditPage notify={notify} reloadKey={reloadKey}/>}
- </main></div>;
+ </main><FloatingCalculator/></div>;
 }
