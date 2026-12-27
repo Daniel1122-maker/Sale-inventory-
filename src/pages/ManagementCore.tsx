@@ -46,43 +46,53 @@ export function Overview({notify,reloadKey}:Props){
  </div>;
 }
 
-type Product={id:string;sku:string;barcode:string|null;name:string;description:string|null;category_id:string|null;supplier_id:string|null;unit:string;selling_price:number;reorder_level:number;status:string;};
-const blankProduct={id:"",sku:"",barcode:"",name:"",description:"",category_id:"",supplier_id:"",unit:"piece",selling_price:"",cost_price:"",reorder_level:"0",initial_stock:"0"};
+type Product={id:string;sku:string;barcode:string|null;name:string;description:string|null;category_id:string|null;supplier_id:string|null;unit:string;selling_price:number;reorder_level:number;status:string;image_url:string|null;};
+const blankProduct={id:"",sku:"",barcode:"",name:"",description:"",category_id:"",supplier_id:"",unit:"piece",selling_price:"",cost_price:"0",reorder_level:"0",initial_stock:"0",image_url:""};
 export function ProductsPage({notify,reloadKey}:Props){
- const [products,setProducts]=useState<Product[]>([]),[cats,setCats]=useState<any[]>([]),[suppliers,setSuppliers]=useState<any[]>([]),[costs,setCosts]=useState<Record<string,number>>({}),[stock,setStock]=useState<Record<string,number>>({});
- const [form,setForm]=useState<any>(blankProduct),[open,setOpen]=useState(false),[search,setSearch]=useState(""),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false);
+ const [products,setProducts]=useState<Product[]>([]),[costs,setCosts]=useState<Record<string,number>>({}),[stock,setStock]=useState<Record<string,number>>({});
+ const [form,setForm]=useState<any>(blankProduct),[imageFile,setImageFile]=useState<File|null>(null),[imagePreview,setImagePreview]=useState(""),[open,setOpen]=useState(false),[search,setSearch]=useState(""),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false);
  async function load(){if(!supabase)return;try{
-  const [p,c,s,i,pc]=await Promise.all([
+  const [p,i,pc]=await Promise.all([
    supabase.from("products").select("*").order("name"),
-   supabase.from("categories").select("id,name").order("name"),
-   supabase.from("suppliers").select("id,name").eq("is_active",true).order("name"),
    supabase.from("inventory").select("product_id,quantity_on_hand,quantity_reserved"),
    supabase.from("product_costs").select("product_id,cost_price")
   ]);
-  if(p.error)throw p.error;if(c.error)throw c.error;if(s.error)throw s.error;if(i.error)throw i.error;
-  setProducts((p.data||[]) as Product[]);setCats(c.data||[]);setSuppliers(s.data||[]);
+  if(p.error)throw p.error;if(i.error)throw i.error;
+  setProducts((p.data||[]) as Product[]);
   setStock(Object.fromEntries((i.data||[]).map((x:any)=>[x.product_id,Number(x.quantity_on_hand)-Number(x.quantity_reserved)])));
   if(!pc.error)setCosts(Object.fromEntries((pc.data||[]).map((x:any)=>[x.product_id,Number(x.cost_price)])));
  }catch(e){notify(messageOf(e));}finally{setLoading(false);}}
  useEffect(()=>{void load();},[reloadKey]);
  const filtered=products.filter(p=>[p.name,p.sku,p.barcode||""].some(v=>v.toLowerCase().includes(search.toLowerCase())));
- function edit(p?:Product){setForm(p?{id:p.id,sku:p.sku,barcode:p.barcode||"",name:p.name,description:p.description||"",category_id:p.category_id||"",supplier_id:p.supplier_id||"",unit:p.unit,selling_price:String(p.selling_price),cost_price:String(costs[p.id]??""),reorder_level:String(p.reorder_level),initial_stock:"0"}:{...blankProduct});setOpen(true);}
- async function save(e:FormEvent){e.preventDefault();setSaving(true);try{
-  await rpc("upsert_product",{p_product_id:form.id||null,p_sku:form.sku,p_barcode:form.barcode||null,p_name:form.name,p_description:form.description||null,p_category_id:form.category_id||null,p_supplier_id:form.supplier_id||null,p_unit:form.unit,p_selling_price:Number(form.selling_price),p_cost_price:Number(form.cost_price),p_reorder_level:Number(form.reorder_level),p_initial_stock:Number(form.initial_stock||0)});
-  setOpen(false);notify("Product saved.");await load();
+ function edit(p?:Product){setForm(p?{id:p.id,sku:p.sku,barcode:p.barcode||"",name:p.name,description:p.description||"",category_id:p.category_id||"",supplier_id:p.supplier_id||"",unit:p.unit,selling_price:String(p.selling_price),cost_price:String(costs[p.id]??0),reorder_level:String(p.reorder_level),initial_stock:"0",image_url:p.image_url||""}:{...blankProduct});setImageFile(null);setImagePreview(p?.image_url||"");setOpen(true);}
+ async function save(e:FormEvent){e.preventDefault();if(!supabase)return;setSaving(true);try{
+  const sku=form.sku||("ITEM-"+crypto.randomUUID().slice(0,8).toUpperCase());
+  const productId=await rpc<string>("upsert_product",{p_product_id:form.id||null,p_sku:sku,p_barcode:form.barcode||null,p_name:form.name.trim(),p_description:null,p_category_id:null,p_supplier_id:null,p_unit:"piece",p_selling_price:Number(form.selling_price),p_cost_price:Number(form.cost_price||0),p_reorder_level:0,p_initial_stock:Number(form.initial_stock||0)});
+  let imageMessage="";
+  if(imageFile){
+   const ext=imageFile.type==="image/png"?"png":imageFile.type==="image/webp"?"webp":"jpg";
+   const path=productId+"/"+crypto.randomUUID()+"."+ext;
+   const {error:uploadError}=await supabase.storage.from("product-images").upload(path,imageFile,{contentType:imageFile.type,cacheControl:"31536000",upsert:false});
+   if(uploadError) imageMessage=" Product saved, but picture upload failed: "+uploadError.message;
+   else{
+    const {data}=supabase.storage.from("product-images").getPublicUrl(path);
+    const {error:imageError}=await supabase.rpc("set_product_image",{p_product_id:productId,p_image_url:data.publicUrl});
+    if(imageError)imageMessage=" Product saved, but picture could not be linked: "+imageError.message;
+   }
+  }
+  setOpen(false);setImageFile(null);setImagePreview("");notify(imageMessage?imageMessage:"Product saved.");await load();
  }catch(e){notify(messageOf(e));}finally{setSaving(false);}}
  async function archive(p:Product){if(!window.confirm((p.status==="active"?"Archive ":"Restore ")+p.name+"?"))return;try{await rpc("set_product_archived",{p_product_id:p.id,p_archived:p.status==="active"});notify("Product status updated.");await load();}catch(e){notify(messageOf(e));}}
  if(loading)return <div className="page-loading">Loading product catalogue…</div>;
  return <div className="page-stack">
-  <Heading title="Product catalogue" sub="Manage product names, prices, categories and supplier details." action={<Btn kind="primary" onClick={()=>edit()}><Plus size={15}/> Add product</Btn>}/>
-  <Panel><div className="table-toolbar"><div className="search"><Search size={16}/><input placeholder="Search name, SKU or barcode…" value={search} onChange={e=>setSearch(e.target.value)}/></div><span className="chip">{filtered.length} products</span></div>
-  <div className="table-scroll"><table className="pro-table"><thead><tr><th>PRODUCT</th><th>SKU / BARCODE</th><th>SELLING PRICE</th><th>AVAILABLE</th><th>STATUS</th><th></th></tr></thead><tbody>{filtered.map(p=><tr key={p.id}><td><b>{p.name}</b><small>{p.unit}</small></td><td>{p.sku}<small>{p.barcode||"No barcode"}</small></td><td>{money(p.selling_price)}{costs[p.id]!==undefined&&<small>Cost {money(costs[p.id])}</small>}</td><td>{stock[p.id]??0}</td><td><Pill tone={p.status==="active"?"positive":"neutral"}>{p.status}</Pill></td><td><button className="row-action" onClick={()=>edit(p)}>Edit</button><button className="row-action" onClick={()=>void archive(p)}>{p.status==="active"?"Archive":"Restore"}</button></td></tr>)}</tbody></table>{!filtered.length&&<Empty>No products match your search.</Empty>}</div></Panel>
-  {open&&<div className="modal-backdrop"><form className="modal-card wide" onSubmit={save}><div className="modal-head"><div><span className="kicker">PRODUCT DETAILS</span><h2>{form.id?"Edit product":"Add a product"}</h2></div><button type="button" className="icon-button" onClick={()=>setOpen(false)}>×</button></div>
-   <div className="form-grid"><div><label className="field-label">PRODUCT NAME</label><input className="form-input" required value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></div><div><label className="field-label">SKU</label><input className="form-input" required value={form.sku} onChange={e=>setForm({...form,sku:e.target.value})}/></div><div><label className="field-label">BARCODE</label><input className="form-input" value={form.barcode} onChange={e=>setForm({...form,barcode:e.target.value})}/></div><div><label className="field-label">UNIT</label><input className="form-input" value={form.unit} onChange={e=>setForm({...form,unit:e.target.value})}/></div>
-   <div><label className="field-label">SELLING PRICE (₦)</label><input className="form-input" type="number" min="0" step=".01" required value={form.selling_price} onChange={e=>setForm({...form,selling_price:e.target.value})}/></div><div><label className="field-label">COST PRICE (₦)</label><input className="form-input" type="number" min="0" step=".01" required value={form.cost_price} onChange={e=>setForm({...form,cost_price:e.target.value})}/></div>
-   <div><label className="field-label">CATEGORY</label><select className="form-input" value={form.category_id} onChange={e=>setForm({...form,category_id:e.target.value})}><option value="">Uncategorised</option>{cats.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></div><div><label className="field-label">SUPPLIER</label><select className="form-input" value={form.supplier_id} onChange={e=>setForm({...form,supplier_id:e.target.value})}><option value="">No supplier</option>{suppliers.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
-   <div><label className="field-label">REORDER LEVEL</label><input className="form-input" type="number" min="0" step=".01" value={form.reorder_level} onChange={e=>setForm({...form,reorder_level:e.target.value})}/></div>{!form.id&&<div><label className="field-label">OPENING STOCK</label><input className="form-input" type="number" min="0" step=".01" value={form.initial_stock} onChange={e=>setForm({...form,initial_stock:e.target.value})}/></div>}</div>
-   <div><label className="field-label">DESCRIPTION</label><textarea className="form-input" rows={2} value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/></div>
+  <Heading title="Product catalogue" sub="Manage product names, prices, pictures and stock quantities." action={<Btn kind="primary" onClick={()=>edit()}><Plus size={15}/> Add product</Btn>}/>
+  <Panel><div className="table-toolbar"><div className="search"><Search size={16}/><input placeholder="Search product name…" value={search} onChange={e=>setSearch(e.target.value)}/></div><span className="chip">{filtered.length} products</span></div>
+  <div className="table-scroll"><table className="pro-table"><thead><tr><th>PRODUCT</th><th>SELLING PRICE</th><th>AVAILABLE PIECES</th><th>STATUS</th><th></th></tr></thead><tbody>{filtered.map(p=><tr key={p.id}><td><div style={{display:"flex",alignItems:"center",gap:10}}>{p.image_url?<img src={p.image_url} alt={p.name} style={{width:44,height:44,objectFit:"cover",borderRadius:9}}/>:<span style={{width:44,height:44,borderRadius:9,background:"#eef0e9",display:"grid",placeItems:"center",color:"#77816e"}}><Package size={18}/></span>}<div><b>{p.name}</b><small>{p.unit||"piece"}</small></div></div></td><td>{money(p.selling_price)}</td><td>{stock[p.id]??0}</td><td><Pill tone={p.status==="active"?"positive":"neutral"}>{p.status}</Pill></td><td><button className="row-action" onClick={()=>edit(p)}>Edit</button><button className="row-action" onClick={()=>void archive(p)}>{p.status==="active"?"Archive":"Restore"}</button></td></tr>)}</tbody></table>{!filtered.length&&<Empty>No products match your search.</Empty>}</div></Panel>
+  {open&&<div className="modal-backdrop"><form className="modal-card compact" onSubmit={save}><div className="modal-head"><div><span className="kicker">PRODUCT DETAILS</span><h2>{form.id?"Edit product":"Add a product"}</h2></div><button type="button" className="icon-button" onClick={()=>setOpen(false)}>×</button></div>
+   <label className="field-label">PRODUCT NAME</label><input className="form-input" required maxLength={120} value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="e.g. Golden Penny Spaghetti"/>
+   <label className="field-label">SELLING PRICE (₦)</label><input className="form-input" type="number" min="0.01" step=".01" required value={form.selling_price} onChange={e=>setForm({...form,selling_price:e.target.value})} placeholder="e.g. 1500"/>
+   {!form.id&&<><label className="field-label">NUMBER OF PIECES</label><input className="form-input" type="number" min="0" step="1" required value={form.initial_stock} onChange={e=>setForm({...form,initial_stock:e.target.value})} placeholder="e.g. 50"/></>}
+   <label className="field-label">PRODUCT PICTURE</label><label style={{display:"flex",alignItems:"center",justifyContent:"center",gap:12,minHeight:112,border:"1px dashed #cbd2c2",borderRadius:12,padding:12,cursor:"pointer",background:"#fafbf8"}}>{imagePreview?<img src={imagePreview} alt="Product preview" style={{width:88,height:88,objectFit:"cover",borderRadius:10}}/>:<span style={{display:"grid",placeItems:"center",gap:6,color:"#78816f"}}><Package size={26}/><small>Choose product photo</small></span>}<span style={{fontSize:13,color:"#66705f"}}>{imageFile?.name||"Tap to choose a picture"}</span><input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden onChange={e=>{const file=e.target.files?.[0];if(!file)return;if(file.size>5*1024*1024){notify("Picture must be 5 MB or smaller.");e.currentTarget.value="";return;}setImageFile(file);setImagePreview(URL.createObjectURL(file));}}/></label><p className="form-hint">JPG, PNG or WebP. Maximum 5 MB.</p>
    <button className="primary full modal-submit" disabled={saving}>{saving?"Saving…":"Save product"}</button>
   </form></div>}
  </div>;
