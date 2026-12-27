@@ -1,5 +1,5 @@
 import { useEffect, useState, FormEvent } from "react";
-import { Activity, AlertTriangle, Boxes, Clock3, Eye, EyeOff, Package, Plus, RefreshCw, Search, ShieldCheck, Wallet } from "lucide-react";
+import { Activity, AlertTriangle, Boxes, Clock3, CreditCard, Eye, EyeOff, Package, Plus, RefreshCw, Search, ShieldCheck, Wallet } from "lucide-react";
 import { dateTime, messageOf, money, rpc } from "../lib/queries";
 import { supabase } from "../lib/supabase";
 
@@ -34,6 +34,12 @@ export function Overview({notify,reloadKey}:Props){
  return <div className="page-stack">
   <div className="welcome premium-welcome"><div><span className="kicker">YOUR STORE AT A GLANCE</span><h2>Good business starts with a clear view.</h2><p>Figures are calculated from confirmed sales and live inventory.</p></div><div className="welcome-icon"><Boxes size={25}/></div></div>
   <div className="stats">{cards.map(([label,value,Icon]:any)=><div className="stat" key={label}><div><span>{label}</span>{label.startsWith("NET CASH REVENUE")?<button className="revenue-visibility" aria-label={revenueVisible?"Hide net cash revenue":"Show net cash revenue"} onClick={()=>setRevenueVisible(v=>!v)}>{revenueVisible?<EyeOff size={18}/>:<Eye size={18}/>}</button>:<Icon size={18}/>}</div><strong>{value}</strong><small>{label==="LOW STOCK ITEMS"?"At or below reorder level":label==="NET CASH REVENUE · 30 DAYS"?"Confirmed payments less approved refunds":"From confirmed transactions"}</small></div>)}</div>
+  <div className="payment-summary-grid">
+   {([{method:"cash",label:"CASH",icon:Wallet},{method:"bank_transfer",label:"BANK TRANSFER",icon:Activity},{method:"pos_card",label:"POS / CARD",icon:CreditCard}]).map(({method,label,icon:Icon}:any)=>{
+    const row=(metrics?.payment_methods||[]).find((p:any)=>p.method===method);
+    return <div className="payment-summary-card" key={method}><div><span>{label}</span><Icon size={17}/></div><strong>{money(row?.amount||0)}</strong><small>{Number(row?.count||0).toLocaleString()} confirmed transactions · 30 days</small></div>;
+   })}
+  </div>
   <div className="split-panels">
    <Panel><div className="panel-head"><div><h3>Recent sales</h3><p>Last 7 days</p></div><Pill tone={live?"positive":"neutral"}>{live?"● LIVE":"UPDATING"}</Pill></div>
     {recent.length?<div className="simple-list">{recent.map((s:any)=><div className="simple-row" key={s.sale_id}><div><b>{s.receipt_number}</b><small>{s.cashier_name||"Cashier"} · {dateTime(s.completed_at)}</small></div><div className="align-right"><b>{money(s.total)}</b><small>{s.payment_method?.replace("_"," ")||"—"}</small></div></div>)}</div>:<Empty>No completed sales in this period.</Empty>}
