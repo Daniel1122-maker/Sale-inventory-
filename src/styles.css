@@ -127,3 +127,9 @@
  .stat strong{font-size:18px}
  .sidebar .nav{min-width:57px}
 }
+
+.account-settings-panel{max-width:760px}
+.account-input-wrap{display:flex;align-items:center;gap:9px;color:#899182}
+.account-input-wrap .form-input{flex:1;min-width:0}
+.account-save{justify-self:start;min-width:220px}
+@media(max-width:720px){.account-settings-panel{max-width:none}.account-save{width:100%}}
