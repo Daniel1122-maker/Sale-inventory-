@@ -2,3 +2,6 @@ project_id = "qqbixkbgryrdytqznyug"
 
 [functions.invite-staff]
 verify_jwt = true
+
+[functions.update-owner-credentials]
+verify_jwt = true
