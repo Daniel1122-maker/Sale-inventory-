@@ -28,3 +28,5 @@
 @media print{.sidebar,.topbar,.pos-products,.checkout-heading,.drawer-strip,.checkout-summary,.modal-backdrop>*:not(.receipt-card){display:none!important}.modal-backdrop{position:static;background:white;padding:0}.receipt-card{box-shadow:none;border:0;max-height:none}.receipt-actions{display:none}}
 
 .receipt-lines{border-top:1px dashed #dfe4d8;border-bottom:1px dashed #dfe4d8;margin:14px 0;padding:6px 0;text-align:left}.receipt-lines>div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-size:9px;color:#68735f}.receipt-lines b{color:#30382b;white-space:nowrap}
+
+.sub-list-heading{font-size:8px;font-weight:800;letter-spacing:1px;color:#8b9481;margin:18px 0 4px;padding-top:12px;border-top:1px solid #eef0e9}
