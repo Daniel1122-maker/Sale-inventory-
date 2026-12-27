@@ -121,7 +121,7 @@ export function SalesPage({notify,reloadKey}:Props){
  async function load(){setLoading(true);try{
   const {from,to}=bounds(selectedDay);
   const [rows,items]=await Promise.all([
-   rpc<any[]>("get_sales_report",{p_from:from,p_to:to}),
+   rpc<any[]>("get_sales_for_day",{p_day:selectedDay}),
    rpc<any[]>("get_sales_day_product_totals",{p_day:selectedDay})
   ]);
   setSales(rows||[]);setProducts(items||[]);
