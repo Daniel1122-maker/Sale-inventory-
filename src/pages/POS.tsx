@@ -21,7 +21,8 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
   const [tendered,setTendered]=useState("");
   const [notes,setNotes]=useState("");
   const [receipt,setReceipt]=useState<any>(null);
-  const [drawerOpen,setDrawerOpen]=useState(false);\n  const [closeDrawerOpen,setCloseDrawerOpen]=useState(false);
+  const [drawerOpen,setDrawerOpen]=useState(false);
+  const [closeDrawerOpen,setCloseDrawerOpen]=useState(false);
   const [floatAmount,setFloatAmount]=useState("0");
   const [closingCount,setClosingCount]=useState("");
 
