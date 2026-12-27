@@ -1,48 +1,102 @@
 # Northstar — Supermarket Management System
 
-A role-based supermarket operations app built with React, TypeScript, Vite and Supabase.
+A responsive, role-based supermarket POS and operations system built with React, TypeScript, Vite and Supabase.
 
-## Current foundation
+## Application features
 
-- Supabase email/password sign-in.
-- Staff profile and active-account checks.
-- Role-aware navigation for owner, manager, supervisor and cashier.
-- Boss overview with live database counts for completed sales, active products, stock and staff.
-- Product catalogue and cashier product search.
-- Checkout basket UI with NGN formatting.
-- Responsive premium interface for desktop, tablet and mobile.
-- Frontend environment variables use only the Supabase project URL and publishable/anon key.
+### Cashier workspace
+- Secure email/password sign-in and active-account checks.
+- Search products by name, SKU or barcode (USB/Bluetooth scanners that type into the search field are supported).
+- Add products to a basket with live stock reservations.
+- Request supervisor approval before removing an item from an active basket.
+- Cash, bank transfer, POS/card and other payment methods.
+- Cash drawer opening float, closing count and variance calculation.
+- Cash sales complete in a single database transaction after the cashier declares cash received.
+- Transfer/POS/other sales remain pending until a supervisor verifies the funds.
+- Own sales history only; no access to other cashiers' sales or business profit figures.
+- Printable sale confirmation.
 
-## Stack
+### Owner / manager workspace
+- Dashboard: confirmed sales, revenue, gross profit, low-stock count, active staff and pending payments.
+- Product catalogue with selling price, protected cost price, categories, supplier and reorder level.
+- Inventory counts, reservations and reasoned stock adjustments.
+- Sales ledger, payment review queue, refunds and cash-session reconciliation.
+- Staff invitations, role/access management and checkout device registration.
+- Supplier and category directory.
+- Reports: daily sales, revenue, cost of goods, gross profit, average sale, payment mix and product performance.
+- Audit trail for sensitive record changes.
+- Live updates for sales, carts, payments and inventory when Supabase Realtime is connected.
 
-- React 18 + TypeScript
-- Vite 6
-- Supabase JS 2
-- PostgreSQL with Row Level Security
+### Supervisor workspace
+- Live checkout monitoring, sales ledger, payment verification, cash-session review, refund approval and audit history.
+- No product cost, gross-profit or owner/manager dashboard access.
+
+## Security and transaction rules
+
+- All 19 public application tables have Row Level Security enabled.
+- Privileged business operations are implemented as security-definer routines in the unexposed `app_private` schema. Public RPC wrappers are security-invoker functions and the private routines validate the active user's role and ownership.
+- Cashier accounts cannot read product costs, sale cost totals or stock movement unit costs.
+- Product costs are stored separately in `public.product_costs`; its read policy is limited to owner/manager.
+- Checkout locks inventory rows and reserves stock before payment.
+- Stock is deducted only after cash confirmation or trusted supervisor payment verification.
+- Failed payment releases reservations and voids the sale.
+- Abandoned reservations expire and are released when the next checkout operation runs.
+- Refund requests require approval by a different supervisor/manager. A refund does not automatically add returned goods back to inventory; inspect returned goods and record a separate stock adjustment.
+- Audit events are append-only from the application client.
+- No service-role/secret key is used in browser code.
+
+**Cash control limitation:** the application cannot physically prove that a cashier handed over cash. It records the cashier's declaration and compares the drawer count at shift close. A supervisor must physically count and review variances.
+
+**Payment control limitation:** bank transfer and POS integrations are not connected to a bank/payment provider API yet. A supervisor must check the actual bank credit or terminal/batch record and then confirm the payment in the application. A screenshot alone is not proof.
+
+## Technology
+
+- React 18 + TypeScript + Vite
+- Supabase Auth, PostgreSQL, Row Level Security and Realtime
+- Supabase Edge Function for staff invitations
 - Lucide icons
+- NGN currency formatting and Africa/Lagos reporting timezone
 
-## Local setup
+## Local development
 
-1. Install Node.js 20 or newer.
-2. Install dependencies: `npm install`
+1. Use Node.js 20 or newer.
+2. Install packages: `npm install`
 3. Copy `.env.example` to `.env.local`.
-4. Set `VITE_SUPABASE_URL` to the Supabase project URL.
-5. Set `VITE_SUPABASE_ANON_KEY` to the project's publishable key (or legacy anon key).
-6. Start the app: `npm run dev`
-7. Create a production build: `npm run build`
+4. Set `VITE_SUPABASE_URL` to your Supabase project URL.
+5. Set `VITE_SUPABASE_PUBLISHABLE_KEY` to the project's publishable key. The legacy `VITE_SUPABASE_ANON_KEY` name is accepted as a fallback.
+6. Run `npm run dev`.
+7. Run `npm run build` before deploying.
 
-Never put a Supabase service-role key or secret key in a browser app. The `.env.local` file is ignored by Git.
+The `.env.local` file is gitignored. Never add a Supabase secret or service-role key to any `VITE_*` variable.
 
-## Database
+## Supabase project setup
 
-The Supabase project contains the initial role-based schema for profiles, products, inventory, carts, sales, payments, refunds, cash sessions, stock movements and audit logs.
+Project URL: `https://qqbixkbgryrdytqznyug.supabase.co`
 
-Product cost data has been separated into `public.product_costs`. Authenticated staff can read product selling information, but only owner/manager roles pass the cost-table read policy. The public products table no longer contains a cost-price column.
+The database schema and secure RPC migrations have already been applied to the connected project. The `supabase/config.toml` file identifies the project and keeps JWT verification enabled for the `invite-staff` Edge Function.
 
-## Important implementation status
+The deployed `invite-staff` Edge Function uses Supabase's server-side secret key through the managed Edge Function environment. It validates the signed-in caller, checks owner/manager role, sends an Auth invitation email, assigns the requested role and records an audit event. The secret key never belongs in GitHub or browser configuration.
 
-This repository is an application foundation, not a production-ready checkout yet.
+For staff invitations to work in production, configure the project's Auth email delivery/SMTP and allowed redirect URLs in Supabase. Test invitation delivery before onboarding employees.
 
-The current checkout supports product search and a local basket only. It intentionally does **not** finalize payments, create sales, or deduct stock. Those actions must be implemented through audited, transactional database functions with payment verification, stock reservation, role checks and concurrency protection.
+## First-time setup checklist
 
-The inventory, sales ledger, team administration and reports screens are clearly marked as in development. Do not use this app to process real customer payments until those workflows and security tests are complete.
+1. Sign in using the existing owner account.
+2. Add categories and suppliers.
+3. Add products with SKU/barcode, selling price, cost price and opening stock.
+4. Register checkout terminals.
+5. Invite cashiers and supervisors from People & checkouts.
+6. Configure Supabase Auth email delivery so invitation links reach staff.
+7. Test cash, transfer, POS confirmation, rejected payments, stock reservation expiry, refunds and cash drawer close/review using test products before going live.
+
+## Automated checks
+
+GitHub Actions runs `npm install` and `npm run build` on pushes to `main` and pull requests.
+
+## Current external integrations not included
+
+- No direct bank or POS-terminal API is connected. Payment verification is a supervisor workflow.
+- No accounting, tax authority, e-invoice, SMS or WhatsApp integration is configured.
+- No production hosting URL has been configured in this repository yet.
+
+Do not process real customer sales until the live site is deployed, Supabase credentials are configured in the hosting environment, invitation emails are tested, and the store has completed its end-to-end acceptance tests.
