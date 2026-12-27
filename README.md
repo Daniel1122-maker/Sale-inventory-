@@ -59,7 +59,7 @@ A responsive, role-based supermarket POS and operations system built with React,
 
 ## Local development
 
-1. Use Node.js 20 or newer.
+1. Use Node.js 22 or newer.
 2. Install packages: `npm install`
 3. Copy `.env.example` to `.env.local`.
 4. Set `VITE_SUPABASE_URL` to your Supabase project URL.
