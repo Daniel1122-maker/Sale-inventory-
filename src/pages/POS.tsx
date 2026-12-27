@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Barcode, CheckCircle2, CircleDollarSign, CreditCard, Minus, Plus, Printer, Search, ShieldCheck, ShoppingCart, Smartphone, Trash2, Wallet } from "lucide-react";
+import { Barcode, CheckCircle2, CircleDollarSign, CreditCard, Plus, Printer, Search, ShieldCheck, ShoppingCart, Smartphone, Trash2, Wallet } from "lucide-react";
 import { money, messageOf, rpc } from "../lib/queries";
 import { supabase } from "../lib/supabase";
 
