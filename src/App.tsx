@@ -30,7 +30,7 @@ export default function App(){
   async function load(){if(!supabase||!session?.user){setProfile(null);return;}setProfileLoading(true);
    const {data,error}=await supabase.from("profiles").select("id,full_name,role,is_active").eq("id",session.user.id).maybeSingle();
    if(!alive)return;
-   if(error){setError(error.message);setProfile(null);}else{setProfile(data as Profile|null);if(data)setPage(data.role==="cashier"?"checkout":"overview");}
+   if(error){setError(error.message);setProfile(null);}else{setProfile(data as Profile|null);if(data)setPage(data.role==="cashier"?"checkout":data.role==="supervisor"?"sales":"overview");}
    setProfileLoading(false);
   }
   void load();return()=>{alive=false;};
@@ -44,7 +44,7 @@ export default function App(){
  const canManage=role==="owner"||role==="manager";
  const nav=useMemo(()=>{
   const base:{key:Page;label:string;icon:any;show:boolean}[]=[
-   {key:"overview",label:"Overview",icon:LayoutDashboard,show:management},
+   {key:"overview",label:"Overview",icon:LayoutDashboard,show:canManage},
    {key:"checkout",label:"Point of sale",icon:ShoppingCart,show:true},
    {key:"my-sales",label:"My sales",icon:Receipt,show:!management},
    {key:"products",label:"Products",icon:Package,show:canManage},
@@ -53,7 +53,7 @@ export default function App(){
    {key:"payments",label:"Payment review",icon:CreditCard,show:management},
    {key:"team",label:"People & checkouts",icon:Users,show:canManage},
    {key:"catalog",label:"Categories & suppliers",icon:Truck,show:canManage},
-   {key:"reports",label:"Reports",icon:Activity,show:management},
+   {key:"reports",label:"Reports",icon:Activity,show:canManage},
    {key:"cash",label:"Cash control",icon:ClipboardList,show:management},
    {key:"refunds",label:"Refunds",icon:RotateCcw,show:management},
    {key:"audit",label:"Audit trail",icon:FileText,show:management}
@@ -74,7 +74,7 @@ export default function App(){
   <div className="side-bottom"><div className="secure"><ShieldCheck size={16}/> Role-protected access</div><button className="staff" onClick={logout}><span className="avatar">{(profile.full_name||"S").slice(0,1).toUpperCase()}</span><span><b>{profile.full_name||session.user.email}</b><small>{profile.role}</small></span><LogOut size={16}/></button></div>
  </aside><main className="main"><header className="topbar"><div><span className="kicker">STORE OPERATIONS / {pageTitle.toUpperCase()}</span><h1>{pageTitle}{page==="overview"?", "+(profile.full_name||"there").split(" ")[0]+".":""}</h1></div><div className="top-right"><span className="role-chip">{profile.role.toUpperCase()}</span><span className="avatar">{(profile.full_name||"S").slice(0,1).toUpperCase()}</span></div></header>
  {toast&&<div className="notice">{toast}<button onClick={()=>setToast("")}>×</button></div>}
- {page==="overview"&&management&&<Overview notify={notify} reloadKey={reloadKey}/>}
+ {page==="overview"&&canManage&&<Overview notify={notify} reloadKey={reloadKey}/>}
  {page==="checkout"&&<POS profile={profile} notify={notify}/>}
  {page==="my-sales"&&!management&&<MySales notify={notify} reloadKey={reloadKey}/>}
  {page==="products"&&canManage&&<ProductsPage notify={notify} reloadKey={reloadKey}/>}
@@ -83,7 +83,7 @@ export default function App(){
  {page==="payments"&&management&&<PaymentsPage notify={notify} reloadKey={reloadKey}/>}
  {page==="team"&&canManage&&<TeamPage notify={notify} reloadKey={reloadKey} role={role}/>}
  {page==="catalog"&&canManage&&<CatalogPage notify={notify} reloadKey={reloadKey}/>}
- {page==="reports"&&management&&<ReportsPage notify={notify} reloadKey={reloadKey}/>}
+ {page==="reports"&&canManage&&<ReportsPage notify={notify} reloadKey={reloadKey}/>}
  {page==="cash"&&management&&<CashControlPage notify={notify} reloadKey={reloadKey}/>}
  {page==="refunds"&&management&&<RefundsPage notify={notify} reloadKey={reloadKey}/>}
  {page==="audit"&&management&&<AuditPage notify={notify} reloadKey={reloadKey}/>}
