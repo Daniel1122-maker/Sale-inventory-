@@ -30,10 +30,10 @@ export function Overview({notify,reloadKey}:Props){
    return()=>{void client.removeChannel(ch);};
  },[]);
  if(loading)return <div className="page-loading">Loading store figures…</div>;
- const cards=[["SALES · 30 DAYS",money(metrics?.revenue),Wallet],["GROSS PROFIT",money(metrics?.gross_profit),TrendingUp],["TRANSACTIONS",Number(metrics?.sales_count||0).toLocaleString(),Activity],["LOW STOCK ITEMS",Number(metrics?.low_stock_count||0).toLocaleString(),AlertTriangle]];
+ const cards=[["NET REVENUE · 30 DAYS",money(metrics?.revenue),Wallet],["GROSS PROFIT",money(metrics?.gross_profit),TrendingUp],["TRANSACTIONS",Number(metrics?.sales_count||0).toLocaleString(),Activity],["LOW STOCK ITEMS",Number(metrics?.low_stock_count||0).toLocaleString(),AlertTriangle]];
  return <div className="page-stack">
   <div className="welcome premium-welcome"><div><span className="kicker">YOUR STORE AT A GLANCE</span><h2>Good business starts with a clear view.</h2><p>Figures are calculated from confirmed sales and live inventory.</p></div><div className="welcome-icon"><Boxes size={25}/></div></div>
-  <div className="stats">{cards.map(([label,value,Icon]:any)=><div className="stat" key={label}><div><span>{label}</span><Icon size={18}/></div><strong>{value}</strong><small>{label==="GROSS PROFIT"?"Revenue less recorded product cost":label==="LOW STOCK ITEMS"?"At or below reorder level":"From confirmed transactions"}</small></div>)}</div>
+  <div className="stats">{cards.map(([label,value,Icon]:any)=><div className="stat" key={label}><div><span>{label}</span><Icon size={18}/></div><strong>{value}</strong><small>{label==="GROSS PROFIT"?"Net revenue less recorded product cost":label==="LOW STOCK ITEMS"?"At or below reorder level":label==="NET REVENUE · 30 DAYS"?"After approved refunds":"From confirmed transactions"}</small></div>)}</div>
   <div className="split-panels">
    <Panel><div className="panel-head"><div><h3>Recent sales</h3><p>Last 7 days</p></div><Pill tone={live?"positive":"neutral"}>{live?"● LIVE":"UPDATING"}</Pill></div>
     {recent.length?<div className="simple-list">{recent.map((s:any)=><div className="simple-row" key={s.sale_id}><div><b>{s.receipt_number}</b><small>{s.cashier_name||"Cashier"} · {dateTime(s.completed_at)}</small></div><div className="align-right"><b>{money(s.total)}</b><small>{s.payment_method?.replace("_"," ")||"—"}</small></div></div>)}</div>:<Empty>No completed sales in this period.</Empty>}
