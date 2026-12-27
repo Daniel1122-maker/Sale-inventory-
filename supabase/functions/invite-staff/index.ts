@@ -36,7 +36,7 @@ Deno.serve(async (req: Request) => {
     const role = String(body.role ?? "cashier");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Enter a valid staff email address" }, 400);
     if (fullName.length < 2 || fullName.length > 100) return json({ error: "Staff name must be between 2 and 100 characters" }, 400);
-    if (!["cashier", "supervisor", "manager"].includes(role)) return json({ error: "Choose a valid staff role" }, 400);
+    if (!(actor.role === "owner" ? ["cashier", "supervisor", "manager", "owner"] : ["cashier"]).includes(role)) return json({ error: "Choose a valid staff role" }, 400);
     if (actor.role === "manager" && role !== "cashier") return json({ error: "Managers can create cashier accounts only" }, 403);
     if (password.length < 10 || password.length > 128 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password))
       return json({ error: "Password must be 10–128 characters and include uppercase, lowercase and a number" }, 400);
@@ -61,7 +61,7 @@ Deno.serve(async (req: Request) => {
     });
     if (auditError) console.error("Staff created but audit log insert failed", auditError);
     return json({ success: true, user_id: created.user.id, email, role,
-      message: "Staff account created. The employee can sign in with this email and password." });
+      message: role === "owner" ? "Boss account created. The new owner can sign in with this email and password." : "Staff account created. The employee can sign in with this email and password." });
   } catch (error) {
     console.error("Unexpected staff account error", error);
     return json({ error: "Unexpected server error while creating the staff account" }, 500);
