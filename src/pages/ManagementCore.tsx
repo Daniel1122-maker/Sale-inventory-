@@ -1,5 +1,5 @@
 import { useEffect, useState, FormEvent } from "react";
-import { Activity, AlertTriangle, Boxes, Clock3, Eye, EyeOff, Package, Plus, RefreshCw, Search, ShieldCheck, TrendingUp, Wallet } from "lucide-react";
+import { Activity, AlertTriangle, Boxes, Clock3, Eye, EyeOff, Package, Plus, RefreshCw, Search, ShieldCheck, Wallet } from "lucide-react";
 import { dateTime, messageOf, money, rpc } from "../lib/queries";
 import { supabase } from "../lib/supabase";
 
@@ -117,9 +117,7 @@ export function InventoryPage({notify,reloadKey}:Props){
 export function SalesPage({notify,reloadKey}:Props){
  const today=()=>new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Lagos"});
  const [sales,setSales]=useState<any[]>([]),[products,setProducts]=useState<any[]>([]),[loading,setLoading]=useState(true),[selectedDay,setSelectedDay]=useState(today());
- function bounds(day:string){return {from:new Date(day+"T00:00:00+01:00").toISOString(),to:new Date(new Date(day+"T00:00:00+01:00").getTime()+86400000).toISOString()};}
  async function load(){setLoading(true);try{
-  const {from,to}=bounds(selectedDay);
   const [rows,items]=await Promise.all([
    rpc<any[]>("get_sales_for_day",{p_day:selectedDay}),
    rpc<any[]>("get_sales_day_product_totals",{p_day:selectedDay})
