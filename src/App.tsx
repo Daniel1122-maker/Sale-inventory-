@@ -5,7 +5,6 @@ import MySales from "./pages/MySales";
 import { Overview,ProductsPage,InventoryPage,SalesPage,PaymentsPage } from "./pages/ManagementCore";
 import { TeamPage,CatalogPage,ReportsPage,CashControlPage,RefundsPage,AuditPage } from "./pages/ManagementAdmin";
 import { isSupabaseConfigured,supabase } from "./lib/supabase";
-import { messageOf } from "./lib/queries";
 
 type Profile={id:string;full_name:string|null;role:"owner"|"manager"|"supervisor"|"cashier";is_active:boolean};
 type Page="overview"|"checkout"|"my-sales"|"products"|"inventory"|"sales"|"payments"|"team"|"catalog"|"reports"|"cash"|"refunds"|"audit";
