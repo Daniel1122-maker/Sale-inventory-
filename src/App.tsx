@@ -5,7 +5,7 @@ import FloatingCalculator from "./components/FloatingCalculator";
 import AccountSettings from "./pages/AccountSettings";
 import MySales from "./pages/MySales";
 import BasketApprovals from "./pages/BasketApprovals";
-import { Overview,ProductsPage,InventoryPage,SalesPage,PaymentsPage } from "./pages/ManagementCore";
+import { Overview,ProductsPage,InventoryPage,SalesPage } from "./pages/ManagementCore";
 import { TeamPage,CatalogPage,ReportsPage,RefundsPage } from "./pages/ManagementAdmin";
 import { isSupabaseConfigured,supabase } from "./lib/supabase";
 
