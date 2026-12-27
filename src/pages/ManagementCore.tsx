@@ -11,7 +11,7 @@ const Btn=({children,onClick,kind="secondary",disabled=false}:{children:any;onCl
 const Pill=({children,tone=""}:{children:any;tone?:string})=><span className={"status-pill "+tone}>{children}</span>;
 
 export function Overview({notify,reloadKey}:Props){
- const [metrics,setMetrics]=useState<any>(null),[carts,setCarts]=useState<any[]>([]),[recent,setRecent]=useState<any[]>([]),[loading,setLoading]=useState(true),[live,setLive]=useState(false),[revenueVisible,setRevenueVisible]=useState(false);
+ const [metrics,setMetrics]=useState<any>(null),[carts,setCarts]=useState<any[]>([]),[recent,setRecent]=useState<any[]>([]),[loading,setLoading]=useState(true),[live,setLive]=useState(false),[revenueVisible,setRevenueVisible]=useState(true);
  async function load(){if(!supabase)return;try{
    const [m,c,s]=await Promise.all([
     rpc<any>("get_dashboard_metrics",{p_from:new Date(Date.now()-30*86400000).toISOString(),p_to:new Date().toISOString()}),
