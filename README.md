@@ -57,6 +57,10 @@ A responsive, role-based supermarket POS and operations system built with React,
 - Lucide icons
 - NGN currency formatting and Africa/Lagos reporting timezone
 
+## Deployment
+
+See [`DEPLOYMENT.md`](DEPLOYMENT.md) for Vercel hosting, Supabase Auth URL/SMTP configuration and the production acceptance checklist.
+
 ## Local development
 
 1. Use Node.js 22 or newer.
