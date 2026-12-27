@@ -1108,6 +1108,10 @@ export type Database = {
         Args: { p_archived: boolean; p_product_id: string }
         Returns: undefined
       }
+      set_product_image: {
+        Args: { p_image_url: string | null; p_product_id: string }
+        Returns: undefined
+      }
       set_staff_access: {
         Args: {
           p_is_active: boolean
