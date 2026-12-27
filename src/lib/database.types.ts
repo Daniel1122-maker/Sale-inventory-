@@ -541,6 +541,7 @@ export type Database = {
           created_by: string | null
           description: string | null
           id: string
+          image_url: string | null
           name: string
           reorder_level: number
           selling_price: number
@@ -558,6 +559,7 @@ export type Database = {
           created_by?: string | null
           description?: string | null
           id?: string
+          image_url?: string | null
           name: string
           reorder_level?: number
           selling_price: number
@@ -574,6 +576,7 @@ export type Database = {
           created_by?: string | null
           description?: string | null
           id?: string
+          image_url?: string | null
           name?: string
           reorder_level?: number
           selling_price?: number
