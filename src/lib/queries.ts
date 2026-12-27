@@ -14,5 +14,14 @@ export async function rpc<T = any>(name: string, args: Record<string, unknown> =
 }
 
 export function messageOf(error: unknown) {
-  return error instanceof Error ? error.message : "Something went wrong. Please try again.";
+  if (error instanceof Error) return error.message;
+  if (error && typeof error === "object") {
+    const value = error as { message?: unknown; details?: unknown; hint?: unknown; code?: unknown };
+    const message = typeof value.message === "string" ? value.message : "";
+    const details = typeof value.details === "string" ? value.details : "";
+    const hint = typeof value.hint === "string" ? value.hint : "";
+    const code = typeof value.code === "string" ? value.code : "";
+    return [message, details, hint, code ? `(code ${code})` : ""].filter(Boolean).join(" — ") || "Something went wrong. Please try again.";
+  }
+  return "Something went wrong. Please try again.";
 }
