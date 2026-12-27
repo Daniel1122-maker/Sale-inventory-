@@ -2,13 +2,14 @@ import { useEffect,useMemo,useState,FormEvent } from "react";
 import { Activity, Boxes, ClipboardList, CreditCard, FileText, LayoutDashboard, LogOut, Package, Receipt, ShieldCheck, ShoppingCart, Users, Wallet, Truck, RotateCcw } from "lucide-react";
 import POS from "./pages/POS";
 import MySales from "./pages/MySales";
+import BasketApprovals from "./pages/BasketApprovals";
 import { Overview,ProductsPage,InventoryPage,SalesPage,PaymentsPage } from "./pages/ManagementCore";
 import { TeamPage,CatalogPage,ReportsPage,CashControlPage,RefundsPage,AuditPage } from "./pages/ManagementAdmin";
 import { isSupabaseConfigured,supabase } from "./lib/supabase";
 
 type Profile={id:string;full_name:string|null;role:"owner"|"manager"|"supervisor"|"cashier";is_active:boolean};
-type Page="overview"|"checkout"|"my-sales"|"products"|"inventory"|"sales"|"payments"|"team"|"catalog"|"reports"|"cash"|"refunds"|"audit";
-const titles:Record<Page,string>={overview:"Overview",checkout:"Point of sale","my-sales":"My sales history",products:"Products",inventory:"Inventory",sales:"Sales ledger",payments:"Payment verification",team:"People & checkouts",catalog:"Categories & suppliers",reports:"Business reports",cash:"Cash control",refunds:"Refund requests",audit:"Audit trail"};
+type Page="overview"|"checkout"|"my-sales"|"basket-approvals"|"products"|"inventory"|"sales"|"payments"|"team"|"catalog"|"reports"|"cash"|"refunds"|"audit";
+const titles:Record<Page,string>={overview:"Overview",checkout:"Point of sale","my-sales":"My sales history","basket-approvals":"Basket approvals",products:"Products",inventory:"Inventory",sales:"Sales ledger",payments:"Payment verification",team:"People & checkouts",catalog:"Categories & suppliers",reports:"Business reports",cash:"Cash control",refunds:"Refund requests",audit:"Audit trail"};
 
 export default function App(){
  const [session,setSession]=useState<any>(null),[profile,setProfile]=useState<Profile|null>(null);
@@ -47,6 +48,7 @@ export default function App(){
    {key:"overview",label:"Overview",icon:LayoutDashboard,show:canManage},
    {key:"checkout",label:"Point of sale",icon:ShoppingCart,show:true},
    {key:"my-sales",label:"My sales",icon:Receipt,show:!management},
+   {key:"basket-approvals",label:"Basket approvals",icon:ShieldCheck,show:management},
    {key:"products",label:"Products",icon:Package,show:canManage},
    {key:"inventory",label:"Inventory",icon:Boxes,show:canManage},
    {key:"sales",label:"Sales ledger",icon:Wallet,show:management},
@@ -77,6 +79,7 @@ export default function App(){
  {page==="overview"&&canManage&&<Overview notify={notify} reloadKey={reloadKey}/>}
  {page==="checkout"&&<POS profile={profile} notify={notify}/>}
  {page==="my-sales"&&!management&&<MySales notify={notify} reloadKey={reloadKey}/>}
+ {page==="basket-approvals"&&management&&<BasketApprovals notify={notify} reloadKey={reloadKey}/>}
  {page==="products"&&canManage&&<ProductsPage notify={notify} reloadKey={reloadKey}/>}
  {page==="inventory"&&canManage&&<InventoryPage notify={notify} reloadKey={reloadKey}/>}
  {page==="sales"&&management&&<SalesPage notify={notify} reloadKey={reloadKey}/>}
