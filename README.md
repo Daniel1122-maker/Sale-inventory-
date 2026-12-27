@@ -10,7 +10,7 @@ A responsive, role-based supermarket POS and operations system built with React,
 - Add products to a basket with live stock reservations.
 - Request supervisor approval before removing an item from an active basket.
 - Cash, bank transfer, POS/card and other payment methods.
-- Cash drawer opening float, closing count and variance calculation.
+- Cash drawer opening float, closing count and variance calculation, including cash refunds paid from the drawer.
 - Cash sales complete in a single database transaction after the cashier declares cash received.
 - Transfer/POS/other sales remain pending until a supervisor verifies the funds.
 - Own sales history only; no access to other cashiers' sales or business profit figures.
@@ -41,7 +41,7 @@ A responsive, role-based supermarket POS and operations system built with React,
 - Stock is deducted only after cash confirmation or trusted supervisor payment verification.
 - Failed payment releases reservations and voids the sale.
 - Abandoned reservations expire and are released when the next checkout operation runs.
-- Refund requests require approval by a different supervisor/manager. A refund does not automatically add returned goods back to inventory; inspect returned goods and record a separate stock adjustment.
+- Refund requests require approval by a different supervisor/manager, an actual payout method and payout reference. Cash refunds are linked to the approving staff member's drawer and deducted during cash reconciliation. A refund does not automatically add returned goods back to inventory; inspect returned goods and record a separate stock adjustment.
 - Audit events are append-only from the application client.
 - No service-role/secret key is used in browser code.
 
@@ -73,11 +73,13 @@ The `.env.local` file is gitignored. Never add a Supabase secret or service-role
 
 Project URL: `https://qqbixkbgryrdytqznyug.supabase.co`
 
-The database schema and secure RPC migrations have already been applied to the connected project. The `supabase/config.toml` file identifies the project and keeps JWT verification enabled for the `invite-staff` Edge Function.
+The database schema and secure RPC migrations have already been applied to the connected project. The applied migration ledger is documented in [`supabase/migrations/README.md`](supabase/migrations/README.md); original migration SQL still needs to be pulled/exported into this repository before rebuilding the database from scratch. The `supabase/config.toml` file identifies the project and keeps JWT verification enabled for the `invite-staff` Edge Function.
 
 The deployed `invite-staff` Edge Function uses Supabase's server-side secret key through the managed Edge Function environment. It validates the signed-in caller, checks owner/manager role, sends an Auth invitation email, assigns the requested role and records an audit event. The secret key never belongs in GitHub or browser configuration.
 
 For staff invitations to work in production, configure the project's Auth email delivery/SMTP and allowed redirect URLs in Supabase. Test invitation delivery before onboarding employees.
+
+In Supabase Dashboard, also enable **Leaked Password Protection** under Authentication → Settings → Password Security. The current project security scan reports this one remaining Auth setting warning; the database and application security checks otherwise pass.
 
 ## First-time setup checklist
 
