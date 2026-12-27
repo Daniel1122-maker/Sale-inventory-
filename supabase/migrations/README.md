@@ -19,7 +19,7 @@ The live Supabase project is `qqbixkbgryrdytqznyug`. Its migration ledger curren
 - `20261227180300_auto_assign_checkout_devices`
 - `20261227180311_require_refund_payout_evidence`
 - `20261227180422_preserve_removed_cart_items_for_audit`
-- `202612271805xx_reconcile_cash_refunds_in_drawer_sessions`
+- `20261227180810_reconcile_cash_refunds_in_drawer_sessions`
 
 The database was provisioned and migrated directly in the linked Supabase project during implementation. The original SQL migration bodies have not yet been exported into this repository. **Do not run `supabase db reset` or attempt to recreate production from this folder.** Before creating a fresh Supabase project or changing the migration workflow, link the Supabase CLI to the project and pull the remote schema/migration history into version-controlled SQL files.
 
