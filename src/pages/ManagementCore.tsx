@@ -30,7 +30,7 @@ export function Overview({notify,reloadKey}:Props){
    return()=>{void client.removeChannel(ch);};
  },[]);
  if(loading)return <div className="page-loading">Loading store figures…</div>;
- const cards=[["NET REVENUE · 30 DAYS",money(metrics?.revenue),Wallet],["GROSS PROFIT",money(metrics?.gross_profit),TrendingUp],["TRANSACTIONS",Number(metrics?.sales_count||0).toLocaleString(),Activity],["LOW STOCK ITEMS",Number(metrics?.low_stock_count||0).toLocaleString(),AlertTriangle]];
+ const cards=[["NET CASH REVENUE · 30 DAYS",money(metrics?.revenue),Wallet],["GROSS PROFIT",money(metrics?.gross_profit),TrendingUp],["TRANSACTIONS",Number(metrics?.sales_count||0).toLocaleString(),Activity],["LOW STOCK ITEMS",Number(metrics?.low_stock_count||0).toLocaleString(),AlertTriangle]];
  return <div className="page-stack">
   <div className="welcome premium-welcome"><div><span className="kicker">YOUR STORE AT A GLANCE</span><h2>Good business starts with a clear view.</h2><p>Figures are calculated from confirmed sales and live inventory.</p></div><div className="welcome-icon"><Boxes size={25}/></div></div>
   <div className="stats">{cards.map(([label,value,Icon]:any)=><div className="stat" key={label}><div><span>{label}</span><Icon size={18}/></div><strong>{value}</strong><small>{label==="GROSS PROFIT"?"Net revenue less recorded product cost":label==="LOW STOCK ITEMS"?"At or below reorder level":label==="NET REVENUE · 30 DAYS"?"After approved refunds":"From confirmed transactions"}</small></div>)}</div>
