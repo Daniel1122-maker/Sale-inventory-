@@ -2,6 +2,7 @@ import { useEffect,useMemo,useState,FormEvent } from "react";
 import { Activity, Boxes, ClipboardList, CreditCard, FileText, LayoutDashboard, LogOut, Package, Receipt, ShieldCheck, ShoppingCart, Users, Wallet, Truck, RotateCcw } from "lucide-react";
 import POS from "./pages/POS";
 import FloatingCalculator from "./components/FloatingCalculator";
+import AccountSettings from "./pages/AccountSettings";
 import MySales from "./pages/MySales";
 import BasketApprovals from "./pages/BasketApprovals";
 import { Overview,ProductsPage,InventoryPage,SalesPage,PaymentsPage } from "./pages/ManagementCore";
@@ -9,8 +10,8 @@ import { TeamPage,CatalogPage,ReportsPage,CashControlPage,RefundsPage,AuditPage 
 import { isSupabaseConfigured,supabase } from "./lib/supabase";
 
 type Profile={id:string;full_name:string|null;role:"owner"|"manager"|"supervisor"|"cashier";is_active:boolean};
-type Page="overview"|"checkout"|"my-sales"|"basket-approvals"|"products"|"inventory"|"sales"|"payments"|"team"|"catalog"|"reports"|"cash"|"refunds"|"audit";
-const titles:Record<Page,string>={overview:"Overview",checkout:"Point of sale","my-sales":"My sales history","basket-approvals":"Basket approvals",products:"Products",inventory:"Inventory",sales:"Sales ledger",payments:"Payment verification",team:"People & checkouts",catalog:"Categories & suppliers",reports:"Business reports",cash:"Cash control",refunds:"Refund requests",audit:"Audit trail"};
+type Page="overview"|"checkout"|"my-sales"|"basket-approvals"|"products"|"inventory"|"sales"|"payments"|"team"|"catalog"|"reports"|"cash"|"refunds"|"audit"|"settings";
+const titles:Record<Page,string>={overview:"Overview",checkout:"Point of sale","my-sales":"My sales history","basket-approvals":"Basket approvals",products:"Products",inventory:"Inventory",sales:"Sales ledger",payments:"Payment verification",team:"People & checkouts",catalog:"Categories & suppliers",reports:"Business reports",cash:"Cash control",refunds:"Refund requests",audit:"Audit trail",settings:"Boss account settings"};
 
 export default function App(){
  const [session,setSession]=useState<any>(null),[profile,setProfile]=useState<Profile|null>(null);
@@ -59,7 +60,8 @@ export default function App(){
    {key:"reports",label:"Reports",icon:Activity,show:canManage},
    {key:"cash",label:"Cash control",icon:ClipboardList,show:management},
    {key:"refunds",label:"Refunds",icon:RotateCcw,show:management},
-   {key:"audit",label:"Audit trail",icon:FileText,show:management}
+   {key:"audit",label:"Audit trail",icon:FileText,show:management},
+   {key:"settings",label:"Account settings",icon:Users,show:role==="owner"}
   ];
   return base.filter(x=>x.show);
  },[management,canManage]);
@@ -91,5 +93,6 @@ export default function App(){
  {page==="cash"&&management&&<CashControlPage notify={notify} reloadKey={reloadKey} userId={profile.id}/>}
  {page==="refunds"&&management&&<RefundsPage notify={notify} reloadKey={reloadKey}/>}
  {page==="audit"&&management&&<AuditPage notify={notify} reloadKey={reloadKey}/>}
+ {page==="settings"&&role==="owner"&&<AccountSettings notify={notify}/>}
  </main><FloatingCalculator/></div>;
 }
