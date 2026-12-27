@@ -133,3 +133,15 @@
 .account-input-wrap .form-input{flex:1;min-width:0}
 .account-save{justify-self:start;min-width:220px}
 @media(max-width:720px){.account-settings-panel{max-width:none}.account-save{width:100%}}
+
+/* Keep modal sheets above the fixed phone navigation and within the iPhone viewport. */
+.modal-backdrop{z-index:100;overscroll-behavior:contain}
+.modal-card{max-height:calc(100dvh - 24px - env(safe-area-inset-top));overflow-y:auto;overscroll-behavior:contain;padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+@media(max-width:720px){
+ .modal-backdrop{align-items:flex-end;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+ .modal-card{max-height:calc(100dvh - 24px - env(safe-area-inset-top));width:100%}
+ .payment-methods{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ .method-option{min-height:72px;font-size:10px}
+}
+.pending-method-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #eef0e9;margin-top:10px;padding-top:9px;font-size:9px;color:#899182}
+.pending-method-summary b{font-size:10px;color:#98722e;text-align:right;overflow-wrap:anywhere}
