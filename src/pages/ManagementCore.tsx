@@ -1,5 +1,5 @@
 import { useEffect, useState, FormEvent } from "react";
-import { Activity, AlertTriangle, Boxes, Clock3, Package, Plus, RefreshCw, Search, ShieldCheck, TrendingUp, Wallet } from "lucide-react";
+import { Activity, AlertTriangle, Boxes, Clock3, Eye, EyeOff, Package, Plus, RefreshCw, Search, ShieldCheck, TrendingUp, Wallet } from "lucide-react";
 import { dateTime, messageOf, money, rpc } from "../lib/queries";
 import { supabase } from "../lib/supabase";
 
@@ -11,7 +11,7 @@ const Btn=({children,onClick,kind="secondary",disabled=false}:{children:any;onCl
 const Pill=({children,tone=""}:{children:any;tone?:string})=><span className={"status-pill "+tone}>{children}</span>;
 
 export function Overview({notify,reloadKey}:Props){
- const [metrics,setMetrics]=useState<any>(null),[carts,setCarts]=useState<any[]>([]),[recent,setRecent]=useState<any[]>([]),[loading,setLoading]=useState(true),[live,setLive]=useState(false);
+ const [metrics,setMetrics]=useState<any>(null),[carts,setCarts]=useState<any[]>([]),[recent,setRecent]=useState<any[]>([]),[loading,setLoading]=useState(true),[live,setLive]=useState(false),[revenueVisible,setRevenueVisible]=useState(false);
  async function load(){if(!supabase)return;try{
    const [m,c,s]=await Promise.all([
     rpc<any>("get_dashboard_metrics",{p_from:new Date(Date.now()-30*86400000).toISOString(),p_to:new Date().toISOString()}),
@@ -30,10 +30,10 @@ export function Overview({notify,reloadKey}:Props){
    return()=>{void client.removeChannel(ch);};
  },[]);
  if(loading)return <div className="page-loading">Loading store figures…</div>;
- const cards=[["NET CASH REVENUE · 30 DAYS",money(metrics?.revenue),Wallet],["GROSS PROFIT",money(metrics?.gross_profit),TrendingUp],["TRANSACTIONS",Number(metrics?.sales_count||0).toLocaleString(),Activity],["LOW STOCK ITEMS",Number(metrics?.low_stock_count||0).toLocaleString(),AlertTriangle]];
+ const cards=[["NET CASH REVENUE · 30 DAYS",revenueVisible?money(metrics?.revenue):"••••••",Wallet],["TRANSACTIONS",Number(metrics?.sales_count||0).toLocaleString(),Activity],["LOW STOCK ITEMS",Number(metrics?.low_stock_count||0).toLocaleString(),AlertTriangle]];
  return <div className="page-stack">
   <div className="welcome premium-welcome"><div><span className="kicker">YOUR STORE AT A GLANCE</span><h2>Good business starts with a clear view.</h2><p>Figures are calculated from confirmed sales and live inventory.</p></div><div className="welcome-icon"><Boxes size={25}/></div></div>
-  <div className="stats">{cards.map(([label,value,Icon]:any)=><div className="stat" key={label}><div><span>{label}</span><Icon size={18}/></div><strong>{value}</strong><small>{label==="GROSS PROFIT"?"Net revenue less recorded product cost":label==="LOW STOCK ITEMS"?"At or below reorder level":label==="NET CASH REVENUE · 30 DAYS"?"Confirmed payments less approved refunds":"From confirmed transactions"}</small></div>)}</div>
+  <div className="stats">{cards.map(([label,value,Icon]:any)=><div className="stat" key={label}><div><span>{label}</span>{label.startsWith("NET CASH REVENUE")?<button className="revenue-visibility" aria-label={revenueVisible?"Hide net cash revenue":"Show net cash revenue"} onClick={()=>setRevenueVisible(v=>!v)}>{revenueVisible?<EyeOff size={18}/>:<Eye size={18}/>}</button>:<Icon size={18}/>}</div><strong>{value}</strong><small>{label==="LOW STOCK ITEMS"?"At or below reorder level":label==="NET CASH REVENUE · 30 DAYS"?"Confirmed payments less approved refunds":"From confirmed transactions"}</small></div>)}</div>
   <div className="split-panels">
    <Panel><div className="panel-head"><div><h3>Recent sales</h3><p>Last 7 days</p></div><Pill tone={live?"positive":"neutral"}>{live?"● LIVE":"UPDATING"}</Pill></div>
     {recent.length?<div className="simple-list">{recent.map((s:any)=><div className="simple-row" key={s.sale_id}><div><b>{s.receipt_number}</b><small>{s.cashier_name||"Cashier"} · {dateTime(s.completed_at)}</small></div><div className="align-right"><b>{money(s.total)}</b><small>{s.payment_method?.replace("_"," ")||"—"}</small></div></div>)}</div>:<Empty>No completed sales in this period.</Empty>}
@@ -115,12 +115,28 @@ export function InventoryPage({notify,reloadKey}:Props){
 }
 
 export function SalesPage({notify,reloadKey}:Props){
- const [sales,setSales]=useState<any[]>([]),[loading,setLoading]=useState(true),[range,setRange]=useState("30");
- async function load(){try{const to=new Date(),from=new Date(Date.now()-Number(range)*86400000);setSales(await rpc<any[]>("get_sales_report",{p_from:from.toISOString(),p_to:to.toISOString()}));}catch(e){notify(messageOf(e));}finally{setLoading(false);}}
- useEffect(()=>{void load();},[range,reloadKey]);
+ const today=()=>new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Lagos"});
+ const [sales,setSales]=useState<any[]>([]),[products,setProducts]=useState<any[]>([]),[loading,setLoading]=useState(true),[selectedDay,setSelectedDay]=useState(today());
+ function bounds(day:string){return {from:new Date(day+"T00:00:00+01:00").toISOString(),to:new Date(new Date(day+"T00:00:00+01:00").getTime()+86400000).toISOString()};}
+ async function load(){setLoading(true);try{
+  const {from,to}=bounds(selectedDay);
+  const [rows,items]=await Promise.all([
+   rpc<any[]>("get_sales_report",{p_from:from,p_to:to}),
+   rpc<any[]>("get_sales_day_product_totals",{p_day:selectedDay})
+  ]);
+  setSales(rows||[]);setProducts(items||[]);
+ }catch(e){notify(messageOf(e));}finally{setLoading(false);}}
+ useEffect(()=>{void load();},[selectedDay,reloadKey]);
  async function refund(s:any){const amount=window.prompt("Refund amount (₦)",String(s.total));if(amount===null)return;const reason=window.prompt("Reason for refund");if(!reason?.trim())return;try{await rpc("request_refund",{p_sale_id:s.sale_id,p_amount:Number(amount),p_reason:reason.trim()});notify("Refund request submitted for approval.");}catch(e){notify(messageOf(e));}}
- return <div className="page-stack"><Heading title="Sales ledger" sub="Completed transactions and payment records." action={<select className="form-select" value={range} onChange={e=>setRange(e.target.value)}><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select>}/>
- <Panel><div className="table-scroll"><table className="pro-table"><thead><tr><th>RECEIPT</th><th>CASHIER</th><th>DATE</th><th>PAYMENT</th><th>TOTAL</th><th>STATUS</th><th></th></tr></thead><tbody>{sales.map(s=><tr key={s.sale_id}><td><b>{s.receipt_number}</b></td><td>{s.cashier_name||"—"}</td><td>{dateTime(s.completed_at)}</td><td>{s.payment_method?.replace("_"," ")||"—"}<small>{s.payment_status||"—"}</small></td><td><b>{money(s.total)}</b></td><td><Pill tone={s.status==="completed"?"positive":"warning"}>{s.status?.replace("_"," ")}</Pill></td><td><button className="row-action" onClick={()=>void refund(s)} disabled={!["completed","partially_refunded"].includes(s.status)}>Request refund</button></td></tr>)}</tbody></table>{!loading&&!sales.length&&<Empty>No sales in this period.</Empty>}{loading&&<Empty>Loading sales…</Empty>}</div></Panel></div>;
+ return <div className="page-stack">
+  <Heading title="Sales ledger" sub="Daily transactions and product sales." action={<input aria-label="Select sales day" className="form-select day-picker" type="date" value={selectedDay} max={today()} onChange={e=>setSelectedDay(e.target.value)}/>}/>
+  <div className="daily-sales-grid">
+   <Panel><div className="panel-head"><div><h3>Products sold that day</h3><p>Confirmed sales · quantities by product</p></div><span className="chip">{products.length} products</span></div>
+    <div className="table-scroll"><table className="pro-table"><thead><tr><th>PRODUCT</th><th>PIECES SOLD</th><th>TRANSACTIONS</th><th>SALES VALUE</th></tr></thead><tbody>{products.map((p:any)=><tr key={p.product_name}><td><b>{p.product_name}</b></td><td>{Number(p.pieces_sold||0).toLocaleString()}</td><td>{Number(p.transaction_count||0).toLocaleString()}</td><td><b>{money(p.sales_amount)}</b></td></tr>)}</tbody></table>{!loading&&!products.length&&<Empty>No confirmed product sales on this day.</Empty>}</div>
+   </Panel>
+  </div>
+  <Panel><div className="panel-head"><div><h3>Transactions for {selectedDay}</h3><p>{sales.length} transactions recorded</p></div><Btn onClick={()=>void load()}><RefreshCw size={14}/> Refresh</Btn></div><div className="table-scroll"><table className="pro-table"><thead><tr><th>RECEIPT</th><th>CASHIER</th><th>DATE</th><th>PAYMENT</th><th>TOTAL</th><th>STATUS</th><th></th></tr></thead><tbody>{sales.map(s=><tr key={s.sale_id}><td><b>{s.receipt_number}</b></td><td>{s.cashier_name||"—"}</td><td>{dateTime(s.completed_at)}</td><td>{s.payment_method?.replace("_"," ")||"—"}<small>{s.payment_status||"—"}</small></td><td><b>{money(s.total)}</b></td><td><Pill tone={s.status==="completed"?"positive":"warning"}>{s.status?.replace("_"," ")}</Pill></td><td><button className="row-action" onClick={()=>void refund(s)} disabled={!["completed","partially_refunded"].includes(s.status)}>Request refund</button></td></tr>)}</tbody></table>{!loading&&!sales.length&&<Empty>No sales on this day.</Empty>}{loading&&<Empty>Loading sales…</Empty>}</div></Panel>
+ </div>;
 }
 
 export function PaymentsPage({notify,reloadKey}:Props){
