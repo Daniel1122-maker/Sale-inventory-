@@ -11,14 +11,15 @@ const Btn=({children,onClick,kind="secondary",disabled=false}:{children:any;onCl
 const Pill=({children,tone=""}:{children:any;tone?:string})=><span className={"status-pill "+tone}>{children}</span>;
 
 export function Overview({notify,reloadKey}:Props){
- const [metrics,setMetrics]=useState<any>(null),[carts,setCarts]=useState<any[]>([]),[recent,setRecent]=useState<any[]>([]),[loading,setLoading]=useState(true),[live,setLive]=useState(false),[revenueVisible,setRevenueVisible]=useState(true);
+ const [metrics,setMetrics]=useState<any>(null),[carts,setCarts]=useState<any[]>([]),[recent,setRecent]=useState<any[]>([]),[pendingPayments,setPendingPayments]=useState<any[]>([]),[loading,setLoading]=useState(true),[live,setLive]=useState(false),[revenueVisible,setRevenueVisible]=useState(true);
  async function load(){if(!supabase)return;try{
-   const [m,c,s]=await Promise.all([
+   const [m,c,s,pending]=await Promise.all([
     rpc<any>("get_dashboard_metrics",{p_from:new Date(Date.now()-30*86400000).toISOString(),p_to:new Date().toISOString()}),
     supabase.from("carts").select("id,cashier_id,status,created_at,updated_at").in("status",["open","awaiting_payment"]).order("updated_at",{ascending:false}).limit(8),
-    rpc<any[]>("get_sales_report",{p_from:new Date(Date.now()-7*86400000).toISOString(),p_to:new Date().toISOString()})
+    rpc<any[]>("get_sales_report",{p_from:new Date(Date.now()-7*86400000).toISOString(),p_to:new Date().toISOString()}),
+    rpc<any[]>("get_pending_payment_queue").catch(()=>[])
    ]);
-   setMetrics(m);setCarts(c.data||[]);setRecent((s||[]).filter((x:any)=>["completed","partially_refunded","refunded"].includes(x.status)).slice(0,6));
+   setMetrics(m);setCarts(c.data||[]);setRecent((s||[]).filter((x:any)=>["completed","partially_refunded","refunded"].includes(x.status)).slice(0,6));setPendingPayments(pending||[]);
   }catch(e){notify(messageOf(e));}finally{setLoading(false);}}
  useEffect(()=>{void load();},[reloadKey]);
  useEffect(()=>{const client=supabase;if(!client)return;const ch=client.channel("northstar-live-overview")
@@ -37,7 +38,9 @@ export function Overview({notify,reloadKey}:Props){
   <div className="payment-summary-grid">
    {([{method:"cash",label:"CASH",icon:Wallet},{method:"bank_transfer",label:"BANK TRANSFER",icon:Activity},{method:"pos_card",label:"POS / CARD",icon:CreditCard}]).map(({method,label,icon:Icon}:any)=>{
     const row=(metrics?.payment_methods||[]).find((p:any)=>p.method===method);
-    return <div className="payment-summary-card" key={method}><div><span>{label}</span><Icon size={17}/></div><strong>{money(row?.amount||0)}</strong><small>{Number(row?.count||0).toLocaleString()} confirmed transactions · 30 days</small></div>;
+    const pendingRows=pendingPayments.filter((p:any)=>p.method===method);
+    const pendingAmount=pendingRows.reduce((sum:number,p:any)=>sum+Number(p.amount||0),0);
+    return <div className="payment-summary-card" key={method}><div><span>{label}</span><Icon size={17}/></div><strong>{money(row?.amount||0)}</strong><small>{Number(row?.count||0).toLocaleString()} confirmed transactions · 30 days</small><div className="pending-method-summary"><span>Awaiting verification</span><b>{money(pendingAmount)} · {pendingRows.length}</b></div></div>;
    })}
   </div>
   <div className="split-panels">
