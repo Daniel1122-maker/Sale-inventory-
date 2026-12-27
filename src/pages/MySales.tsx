@@ -1,5 +1,5 @@
 import { useEffect,useState } from "react";
-import { CalendarDays, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { dateTime,messageOf,money,rpc } from "../lib/queries";
 import { Pill } from "./shared";
 
