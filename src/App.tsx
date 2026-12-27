@@ -84,7 +84,7 @@ export default function App(){
  {page==="inventory"&&canManage&&<InventoryPage notify={notify} reloadKey={reloadKey}/>}
  {page==="sales"&&management&&<SalesPage notify={notify} reloadKey={reloadKey}/>}
  {page==="payments"&&management&&<PaymentsPage notify={notify} reloadKey={reloadKey}/>}
- {page==="team"&&canManage&&<TeamPage notify={notify} reloadKey={reloadKey} role={role}/>}
+ {page==="team"&&canManage&&<TeamPage notify={notify} reloadKey={reloadKey} role={role} userId={profile.id}/>}
  {page==="catalog"&&canManage&&<CatalogPage notify={notify} reloadKey={reloadKey}/>}
  {page==="reports"&&canManage&&<ReportsPage notify={notify} reloadKey={reloadKey}/>}
  {page==="cash"&&management&&<CashControlPage notify={notify} reloadKey={reloadKey} userId={profile.id}/>}
