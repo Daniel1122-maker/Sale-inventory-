@@ -21,13 +21,13 @@ export function Overview({notify,reloadKey}:Props){
    setMetrics(m);setCarts(c.data||[]);setRecent((s||[]).slice(0,6));
   }catch(e){notify(messageOf(e));}finally{setLoading(false);}}
  useEffect(()=>{void load();},[reloadKey]);
- useEffect(()=>{if(!supabase)return;const ch=supabase.channel("northstar-live-overview")
+ useEffect(()=>{const client=supabase;if(!client)return;const ch=client.channel("northstar-live-overview")
    .on("postgres_changes",{event:"*",schema:"public",table:"sales"},()=>void load())
    .on("postgres_changes",{event:"*",schema:"public",table:"carts"},()=>void load())
    .on("postgres_changes",{event:"*",schema:"public",table:"payments"},()=>void load())
    .on("postgres_changes",{event:"*",schema:"public",table:"inventory"},()=>void load())
    .subscribe(s=>setLive(s==="SUBSCRIBED"));
-   return()=>{void supabase.removeChannel(ch);};
+   return()=>{void client.removeChannel(ch);};
  },[]);
  if(loading)return <div className="page-loading">Loading store figures…</div>;
  const cards=[["SALES · 30 DAYS",money(metrics?.revenue),Wallet],["GROSS PROFIT",money(metrics?.gross_profit),TrendingUp],["TRANSACTIONS",Number(metrics?.sales_count||0).toLocaleString(),Activity],["LOW STOCK ITEMS",Number(metrics?.low_stock_count||0).toLocaleString(),AlertTriangle]];
