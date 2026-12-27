@@ -1,5 +1,5 @@
 import { useEffect, useState, FormEvent } from "react";
-import { Activity, CheckCircle2, Clock3, FileText, Mail, Plus, RefreshCw, ShieldCheck, Users, XCircle } from "lucide-react";
+import { AlertTriangle, Boxes, Package, Plus, RefreshCw, ShieldCheck, TrendingUp, Wallet } from "lucide-react";
 import { dateTime, messageOf, money, rpc } from "../lib/queries";
 import { supabase } from "../lib/supabase";
 
