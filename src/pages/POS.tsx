@@ -16,7 +16,9 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
   const [busy,setBusy]=useState(false);
   const [payOpen,setPayOpen]=useState(false);
   const [method,setMethod]=useState("cash");
-  const [receipt,setReceipt]=useState<any>(null);\n  const [addChoice,setAddChoice]=useState<Product|null>(null);\n  const [quantityStep,setQuantityStep]=useState<1|12>(1);
+  const [receipt,setReceipt]=useState<any>(null);
+  const [addChoice,setAddChoice]=useState<Product|null>(null);
+  const [quantityStep,setQuantityStep]=useState<1|12>(1);
 
   async function loadProducts() {
     if (!supabase) return;
