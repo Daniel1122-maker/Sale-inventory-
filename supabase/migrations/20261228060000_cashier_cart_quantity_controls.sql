@@ -16,6 +16,9 @@ begin
   if auth.uid() is null or p_quantity is null or p_quantity < 0 then
     raise exception 'Invalid item quantity';
   end if;
+  if not exists (select 1 from public.profiles where id = auth.uid() and is_active = true and role = 'cashier'::public.app_role) then
+    raise exception 'Only an active cashier can change checkout quantities';
+  end if;
   select * into v_cart from public.carts where id = p_cart_id for update;
   if not found or v_cart.cashier_id <> auth.uid() or v_cart.status <> 'open' then
     raise exception 'Checkout is not open for this cashier';
