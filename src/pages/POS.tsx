@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Barcode, CheckCircle2, CreditCard, Plus, Printer, Search, ShieldCheck, ShoppingCart, Smartphone, Trash2, Wallet } from "lucide-react";
+import { Barcode, CheckCircle2, CreditCard, Minus, Plus, Printer, Search, ShieldCheck, ShoppingCart, Smartphone, Trash2, Wallet } from "lucide-react";
 import { dateTime, money, messageOf, rpc } from "../lib/queries";
 import { supabase } from "../lib/supabase";
 
@@ -16,7 +16,7 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
   const [busy,setBusy]=useState(false);
   const [payOpen,setPayOpen]=useState(false);
   const [method,setMethod]=useState("cash");
-  const [receipt,setReceipt]=useState<any>(null);
+  const [receipt,setReceipt]=useState<any>(null);\n  const [addChoice,setAddChoice]=useState<Product|null>(null);\n  const [quantityStep,setQuantityStep]=useState<1|12>(1);
 
   async function loadProducts() {
     if (!supabase) return;
@@ -45,25 +45,43 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
   const total=items.reduce((n,x)=>n+Number(x.unit_price)*Number(x.quantity),0);
   const count=items.reduce((n,x)=>n+Number(x.quantity),0);
 
-  async function add(p:Product) {
-    if(!cartId||busy) return;
+  async function refreshItems() {
+    if(!cartId)return;
+    const {data,error}=await supabase!.from("cart_items").select("id,product_id,quantity,unit_price,products(name,sku)").eq("cart_id",cartId).eq("is_removed",false).order("created_at");
+    if(error)throw error;
+    setItems((data||[]) as unknown as CartItem[]);
+  }
+  async function add(p:Product, amount:1|12) {
+    if(!cartId||busy)return;
     setBusy(true);
     try {
       const existing=items.find(x=>x.product_id===p.id);
-      await rpc("add_cart_item",{p_cart_id:cartId,p_product_id:p.id,p_quantity:Number(existing?.quantity||0)+1});
-      const {data,error}=await supabase!.from("cart_items").select("id,product_id,quantity,unit_price,products(name,sku)").eq("cart_id",cartId).eq("is_removed",false).order("created_at");
-      if(error) throw error;
-      setItems((data||[]) as unknown as CartItem[]);
+      await rpc("add_cart_item",{p_cart_id:cartId,p_product_id:p.id,p_quantity:Number(existing?.quantity||0)+amount});
+      await refreshItems();
+      setAddChoice(null);
+    } catch(e) { notify(messageOf(e)); }
+    finally { setBusy(false); }
+  }
+  async function changeQuantity(item:CartItem, delta:1|-1) {
+    if(!cartId||busy)return;
+    const next=Number(item.quantity)+(delta*quantityStep);
+    if(next<=0) {
+      if(!window.confirm("Are you sure you want to delete this?"))return;
+    }
+    setBusy(true);
+    try {
+      await rpc("set_cart_item_quantity",{p_cart_id:cartId,p_cart_item_id:item.id,p_quantity:Math.max(0,next)});
+      await refreshItems();
     } catch(e) { notify(messageOf(e)); }
     finally { setBusy(false); }
   }
   async function remove(item:CartItem) {
-    const reason=window.prompt("Why should this item be removed? A supervisor must approve the request.");
-    if(!reason?.trim()) return;
+    if(!window.confirm("Are you sure you want to delete this?"))return;
+    if(!cartId||busy)return;
     setBusy(true);
     try {
-      await rpc("request_cart_item_removal",{p_cart_id:cartId,p_cart_item_id:item.id,p_reason:reason.trim()});
-      notify("Removal request sent to a supervisor.");
+      await rpc("set_cart_item_quantity",{p_cart_id:cartId,p_cart_item_id:item.id,p_quantity:0});
+      await refreshItems();
     } catch(e) { notify(messageOf(e)); }
     finally { setBusy(false); }
   }
@@ -92,18 +110,26 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
         <span className="chip">{filtered.length} products</span>
       </div>
       <div className="pos-product-grid">
-        {filtered.map(p=><button className="pos-product" key={p.id} onClick={()=>add(p)} disabled={busy}>
+        {filtered.map(p=><button className="pos-product" key={p.id} onClick={()=>setAddChoice(p)} disabled={busy}>
           <span className="product-symbol">{p.image_url?<img src={p.image_url} alt={p.name} style={{width:"100%",height:"100%",objectFit:"cover",borderRadius:10}}/>:<ShoppingCart size={19}/>}</span><b>{p.name}</b><small>{p.sku}</small><strong>{money(p.selling_price)}</strong><i><Plus size={15}/></i>
         </button>)}
       </div>
       {!filtered.length&&<div className="empty-state"><Search/><b>No matching product</b><small>Try another product name or barcode.</small></div>}
     </section>
     <aside className="pos-checkout">
-      <div className="checkout-heading"><div><span className="kicker">ACTIVE CHECKOUT</span><h2>Current sale</h2><small>Cashier: {profile.full_name||"Staff"}</small></div><span className="chip">{count} items</span></div>
+      <div className="checkout-heading"><div><span className="kicker">ACTIVE CHECKOUT</span><h2>Current sale</h2><small>Cashier: {profile.full_name||"Staff"}</small></div><div className="checkout-heading-actions"><span className="chip">{count} items</span><div className="quantity-mode"><button type="button" className={quantityStep===1?"selected":""} onClick={()=>setQuantityStep(1)}>Single</button><button type="button" className={quantityStep===12?"selected":""} onClick={()=>setQuantityStep(12)}>Dozen</button></div></div></div>
       <div className="checkout-items">
         {items.map(item=><div className="checkout-item" key={item.id}>
           <div><b>{item.products?.name||"Product"}</b><small>{money(item.unit_price)} each</small></div>
-          <div className="item-quantity"><span>× {item.quantity}</span><b>{money(Number(item.unit_price)*Number(item.quantity))}</b><button title="Request item removal" onClick={()=>remove(item)}><Trash2 size={14}/></button></div>
+          <div className="item-quantity-controls">
+            <div className="quantity-stepper">
+              <button type="button" aria-label="Remove quantity" disabled={busy} onClick={()=>void changeQuantity(item,-1)}><Minus size={14}/></button>
+              <b>{item.quantity}</b>
+              <button type="button" aria-label="Add quantity" disabled={busy} onClick={()=>void changeQuantity(item,1)}><Plus size={14}/></button>
+            </div>
+            <strong>{money(Number(item.unit_price)*Number(item.quantity))}</strong>
+            <button className="remove-cart-item" title="Delete item" aria-label="Delete item" disabled={busy} onClick={()=>void remove(item)}><Trash2 size={14}/></button>
+          </div>
         </div>)}
         {!items.length&&<div className="empty-state basket-empty"><ShoppingCart/><b>Your basket is empty</b><small>Tap a product to add it to this sale.</small></div>}
       </div>
@@ -115,6 +141,7 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
       </div>
     </aside>
 
+    {addChoice&&<div className="modal-backdrop"><div className="modal-card compact"><div className="modal-head"><div><span className="kicker">ADD PRODUCT</span><h2>{addChoice.name}</h2></div><button className="icon-button" onClick={()=>setAddChoice(null)}>×</button></div><p className="form-hint">How many do you want to add?</p><div className="add-choice-actions"><button className="secondary" disabled={busy} onClick={()=>void add(addChoice,1)}><Plus size={16}/> Single (1 piece)</button><button className="primary" disabled={busy} onClick={()=>void add(addChoice,12)}><Plus size={16}/> Dozen (12 pieces)</button></div></div></div>}
     {payOpen&&<div className="modal-backdrop"><div className="modal-card"><div className="modal-head"><div><span className="kicker">PAYMENT</span><h2>Complete this sale</h2></div><button className="icon-button" onClick={()=>setPayOpen(false)}>×</button></div>
       <div className="payment-total"><small>AMOUNT DUE</small><strong>{money(total)}</strong></div>
       <label className="field-label">PAYMENT METHOD</label>
