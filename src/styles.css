@@ -145,3 +145,26 @@
 }
 .pending-method-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #eef0e9;margin-top:10px;padding-top:9px;font-size:9px;color:#899182}
 .pending-method-summary b{font-size:10px;color:#98722e;text-align:right;overflow-wrap:anywhere}
+
+
+/* POS quantity controls: touch-friendly single/dozen adjustments */
+.checkout-heading-actions{display:flex;flex-direction:column;align-items:flex-end;gap:7px}
+.quantity-mode{display:flex;gap:3px;padding:3px;background:#f0f3eb;border-radius:8px}
+.quantity-mode button{border:0;background:transparent;color:#718067;border-radius:6px;padding:5px 8px;font-size:9px;font-weight:700}
+.quantity-mode button.selected{background:#283421;color:#fff}
+.item-quantity-controls{display:flex;align-items:center;gap:8px}
+.quantity-stepper{display:flex;align-items:center;gap:4px;border:1px solid #e7eadf;border-radius:8px;padding:3px}
+.quantity-stepper button{display:grid;place-items:center;width:27px;height:27px;border:0;border-radius:6px;background:#eef3e7;color:#405334}
+.quantity-stepper button:disabled,.remove-cart-item:disabled{opacity:.45}
+.quantity-stepper b{min-width:22px;text-align:center;font-size:11px}
+.item-quantity-controls>strong{font-size:10px;white-space:nowrap}
+.remove-cart-item{display:grid;place-items:center;width:29px;height:29px;border:0;border-radius:7px;background:#fff1ed;color:#b45c4e}
+.add-choice-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:16px}
+.add-choice-actions button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:48px;font-size:11px}
+@media(max-width:760px){
+ .checkout-heading-actions{gap:5px}
+ .item-quantity-controls{gap:5px}
+ .quantity-stepper button{width:30px;height:30px}
+ .item-quantity-controls>strong{font-size:9px}
+ .checkout-item{gap:7px}
+}
