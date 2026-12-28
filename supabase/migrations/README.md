@@ -28,3 +28,5 @@ The live Supabase project is `qqbixkbgryrdytqznyug`. Its migration ledger curren
 The database was provisioned and migrated directly in the linked Supabase project during implementation. The original SQL migration bodies have not yet been exported into this repository. **Do not run `supabase db reset` or attempt to recreate production from this folder.** Before creating a fresh Supabase project or changing the migration workflow, link the Supabase CLI to the project and pull the remote schema/migration history into version-controlled SQL files.
 
 `src/lib/database.types.ts` is generated from the current live schema and should be regenerated whenever database tables, columns, enums or RPC signatures change.
+
+- `20261228060000_cashier_cart_quantity_controls`
