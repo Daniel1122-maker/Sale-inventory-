@@ -1,4 +1,4 @@
-# Northstar — Supermarket Management System
+# Dan Saco — Supermarket Management App
 
 A responsive, role-based supermarket POS and operations system built with React, TypeScript, Vite and Supabase.
 
@@ -106,3 +106,13 @@ GitHub Actions runs `npm install` and `npm run build` on pushes to `main` and pu
 - No production hosting URL has been configured in this repository yet.
 
 Do not process real customer sales until the live site is deployed, Supabase credentials are configured in the hosting environment, invitation emails are tested, and the store has completed its end-to-end acceptance tests.
+
+
+## Install Dan Saco on your phone
+
+Dan Saco is configured as an installable web app (PWA), so staff can add it to an iPhone or Android home screen without an App Store or Google Play developer account.
+
+- **iPhone:** open the deployed HTTPS address in Safari, tap Share, choose Add to Home Screen, then tap Add.
+- **Android:** open the deployed HTTPS address in Chrome, open the browser menu, and choose Install app or Add to Home screen.
+
+The installed app uses the same Supabase authentication, roles, sales and inventory database as the web platform. It requires an internet connection for live business records; offline sales are not enabled.
