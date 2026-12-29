@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "Dan Saco — Business Management",
+  "short_name": "Dan Saco",
+  "description": "Manage supermarket sales, inventory, staff and business operations.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f5f6f2",
+  "theme_color": "#171b16",
+  "icons": [
+    {
+      "src": "/dan-saco-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
