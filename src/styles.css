@@ -168,3 +168,16 @@
  .item-quantity-controls>strong{font-size:9px}
  .checkout-item{gap:7px}
 }
+
+
+/* Sale Inventory POS: always-visible stock and mobile cart access */
+.stock-left{display:inline-flex;align-items:center;width:max-content;padding:4px 7px;border-radius:6px;background:#edf5e6;color:#536f3d;font-size:9px;font-weight:800}
+.stock-left.stock-low{background:#fff1df;color:#9b6822}
+.pos-checkout{scroll-margin-bottom:100px}
+@media(max-width:720px){
+ .pos-checkout{position:fixed;z-index:35;left:8px;right:8px;bottom:calc(76px + env(safe-area-inset-bottom));width:auto;min-height:0;max-height:70dvh;box-shadow:0 8px 30px #17201422}
+ .pos-checkout .checkout-items{max-height:28dvh}
+ .pos-checkout .checkout-heading{padding:10px 13px}
+ .pos-checkout .checkout-summary{padding:10px 13px}
+ .pos-products{padding-bottom:115px}
+}
