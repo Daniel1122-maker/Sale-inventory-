@@ -20,6 +20,7 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
   const [receipt,setReceipt]=useState<any>(null);
   const [addChoice,setAddChoice]=useState<Product|null>(null);
   const [quantityStep,setQuantityStep]=useState<1|12>(1);
+  const [cartOpen,setCartOpen]=useState(false);
 
   async function loadProducts() {
     if (!supabase) return;
@@ -99,7 +100,7 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
         p_cart_id:cartId,p_method:method,p_reference:null,
         p_notes:null,p_amount_tendered:method==="cash"?total:null
       });
-      setReceipt({...result,items:[...items],payment_method:method,created_at:new Date().toISOString()}); setPayOpen(false);
+      setReceipt({...result,items:[...items],payment_method:method,created_at:new Date().toISOString()}); setPayOpen(false); setCartOpen(false);
       await loadCart();
       if(result.status==="completed") notify("Payment accepted. Receipt "+result.receipt_number);
       else notify("Sale recorded successfully. Receipt "+result.receipt_number);
@@ -117,13 +118,14 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
       </div>
       <div className="pos-product-grid">
         {filtered.map(p=><button className="pos-product" key={p.id} onClick={()=>setAddChoice(p)} disabled={busy||(stock[p.id]??0)<=0}>
-          <span className="product-symbol"><ShoppingCart size={19}/></span><b>{p.name}</b><small>{p.sku}</small><span className={"stock-left "+((stock[p.id]??0)<=5?"stock-low":"")}>{(stock[p.id]??0)>0?`${stock[p.id]} left`:"Out of stock"}</span><strong>{money(p.selling_price)}</strong><i><Plus size={15}/></i>
+          <b>{p.name}</b><small>{p.sku}</small><span className={"stock-left "+((stock[p.id]??0)<=5?"stock-low":"")}>{(stock[p.id]??0)>0?`${stock[p.id]} left`:"Out of stock"}</span><strong>{money(p.selling_price)}</strong><i><Plus size={15}/></i>
         </button>)}
       </div>
       {!filtered.length&&<div className="empty-state"><Search/><b>No matching product</b><small>Try another product name or barcode.</small></div>}
     </section>
-    <aside className="pos-checkout" id="pos-cart">
-      <div className="checkout-heading"><div><span className="kicker">ACTIVE CHECKOUT</span><h2>Current sale</h2><small>Cashier: {profile.full_name||"Staff"}</small></div><div className="checkout-heading-actions"><span className="chip">{count} items</span><div className="quantity-mode"><button type="button" className={quantityStep===1?"selected":""} onClick={()=>setQuantityStep(1)}>Single</button><button type="button" className={quantityStep===12?"selected":""} onClick={()=>setQuantityStep(12)}>Dozen</button></div></div></div>
+    <button type="button" className="mobile-cart-launch" aria-label={`Open basket, ${count} items, ${money(total)}`} onClick={()=>setCartOpen(true)}><ShoppingCart size={20}/><span>Basket · {count}</span><b>{money(total)}</b></button>
+    <aside className={"pos-checkout"+(cartOpen?" cart-open":"")} id="pos-cart">
+      <div className="checkout-heading"><div><span className="kicker">ACTIVE CHECKOUT</span><h2>Current sale</h2><small>Cashier: {profile.full_name||"Staff"}</small></div><div className="checkout-heading-actions"><button type="button" className="cart-close" aria-label="Close basket" onClick={()=>setCartOpen(false)}>×</button><span className="chip">{count} items</span><div className="quantity-mode"><button type="button" className={quantityStep===1?"selected":""} onClick={()=>setQuantityStep(1)}>Single</button><button type="button" className={quantityStep===12?"selected":""} onClick={()=>setQuantityStep(12)}>Dozen</button></div></div></div>
       <div className="checkout-items">
         {items.map(item=><div className="checkout-item" key={item.id}>
           <div><b>{item.products?.name||"Product"}</b><small>{money(item.unit_price)} each</small></div>
