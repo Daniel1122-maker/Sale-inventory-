@@ -8,7 +8,8 @@ type CartItem = { id:string; product_id:string; quantity:number; unit_price:numb
 type Profile = { id:string; full_name:string|null; role:string };
 
 export default function POS({ profile, notify }: { profile:Profile; notify:(s:string)=>void }) {
-  const [products,setProducts]=useState<Product[]>([]);\n  const [stock,setStock]=useState<Record<string,number>>({});
+  const [products,setProducts]=useState<Product[]>([]);
+  const [stock,setStock]=useState<Record<string,number>>({});
   const [items,setItems]=useState<CartItem[]>([]);
   const [cartId,setCartId]=useState<string|null>(null);
   const [search,setSearch]=useState("");
@@ -24,7 +25,10 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
     if (!supabase) return;
     const {data,error}=await supabase.from("products").select("id,name,sku,barcode,selling_price,unit,image_url").eq("status","active").order("name").limit(500);
     if(error) throw error;
-    setProducts((data||[]) as Product[]);\n    const inventory=await supabase.from("inventory").select("product_id,quantity_on_hand,quantity_reserved");\n    if(inventory.error) throw inventory.error;\n    setStock(Object.fromEntries((inventory.data||[]).map((x:any)=>[x.product_id,Math.max(0,Number(x.quantity_on_hand)-Number(x.quantity_reserved))])));
+    setProducts((data||[]) as Product[]);
+    const inventory=await supabase.from("inventory").select("product_id,quantity_on_hand,quantity_reserved");
+    if(inventory.error) throw inventory.error;
+    setStock(Object.fromEntries((inventory.data||[]).map((x:any)=>[x.product_id,Math.max(0,Number(x.quantity_on_hand)-Number(x.quantity_reserved))])));
   }
   async function loadCart() {
     if (!supabase) return;
