@@ -8,7 +8,7 @@ type CartItem = { id:string; product_id:string; quantity:number; unit_price:numb
 type Profile = { id:string; full_name:string|null; role:string };
 
 export default function POS({ profile, notify }: { profile:Profile; notify:(s:string)=>void }) {
-  const [products,setProducts]=useState<Product[]>([]);
+  const [products,setProducts]=useState<Product[]>([]);\n  const [stock,setStock]=useState<Record<string,number>>({});
   const [items,setItems]=useState<CartItem[]>([]);
   const [cartId,setCartId]=useState<string|null>(null);
   const [search,setSearch]=useState("");
@@ -24,7 +24,7 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
     if (!supabase) return;
     const {data,error}=await supabase.from("products").select("id,name,sku,barcode,selling_price,unit,image_url").eq("status","active").order("name").limit(500);
     if(error) throw error;
-    setProducts((data||[]) as Product[]);
+    setProducts((data||[]) as Product[]);\n    const inventory=await supabase.from("inventory").select("product_id,quantity_on_hand,quantity_reserved");\n    if(inventory.error) throw inventory.error;\n    setStock(Object.fromEntries((inventory.data||[]).map((x:any)=>[x.product_id,Math.max(0,Number(x.quantity_on_hand)-Number(x.quantity_reserved))])));
   }
   async function loadCart() {
     if (!supabase) return;
@@ -112,13 +112,13 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
         <span className="chip">{filtered.length} products</span>
       </div>
       <div className="pos-product-grid">
-        {filtered.map(p=><button className="pos-product" key={p.id} onClick={()=>setAddChoice(p)} disabled={busy}>
-          <span className="product-symbol">{p.image_url?<img src={p.image_url} alt={p.name} style={{width:"100%",height:"100%",objectFit:"cover",borderRadius:10}}/>:<ShoppingCart size={19}/>}</span><b>{p.name}</b><small>{p.sku}</small><strong>{money(p.selling_price)}</strong><i><Plus size={15}/></i>
+        {filtered.map(p=><button className="pos-product" key={p.id} onClick={()=>setAddChoice(p)} disabled={busy||(stock[p.id]??0)<=0}>
+          <span className="product-symbol"><ShoppingCart size={19}/></span><b>{p.name}</b><small>{p.sku}</small><span className={"stock-left "+((stock[p.id]??0)<=5?"stock-low":"")}>{(stock[p.id]??0)>0?`${stock[p.id]} left`:"Out of stock"}</span><strong>{money(p.selling_price)}</strong><i><Plus size={15}/></i>
         </button>)}
       </div>
       {!filtered.length&&<div className="empty-state"><Search/><b>No matching product</b><small>Try another product name or barcode.</small></div>}
     </section>
-    <aside className="pos-checkout">
+    <aside className="pos-checkout" id="pos-cart">
       <div className="checkout-heading"><div><span className="kicker">ACTIVE CHECKOUT</span><h2>Current sale</h2><small>Cashier: {profile.full_name||"Staff"}</small></div><div className="checkout-heading-actions"><span className="chip">{count} items</span><div className="quantity-mode"><button type="button" className={quantityStep===1?"selected":""} onClick={()=>setQuantityStep(1)}>Single</button><button type="button" className={quantityStep===12?"selected":""} onClick={()=>setQuantityStep(12)}>Dozen</button></div></div></div>
       <div className="checkout-items">
         {items.map(item=><div className="checkout-item" key={item.id}>
