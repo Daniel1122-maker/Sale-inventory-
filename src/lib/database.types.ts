@@ -545,6 +545,7 @@ export type Database = {
           name: string
           reorder_level: number
           selling_price: number
+          piece_price: number | null
           sku: string
           status: Database["public"]["Enums"]["product_status"]
           supplier_id: string | null
@@ -563,6 +564,7 @@ export type Database = {
           name: string
           reorder_level?: number
           selling_price: number
+          piece_price?: number | null
           sku: string
           status?: Database["public"]["Enums"]["product_status"]
           supplier_id?: string | null
@@ -580,6 +582,7 @@ export type Database = {
           name?: string
           reorder_level?: number
           selling_price?: number
+          piece_price?: number | null
           sku?: string
           status?: Database["public"]["Enums"]["product_status"]
           supplier_id?: string | null
