@@ -64,9 +64,9 @@ function CameraBarcodeScanner({onDetected,onClose}:{onDetected:(code:string)=>vo
  useEffect(()=>{
   let active=true;
   const reader=new BrowserMultiFormatReader();
-  void reader.listVideoInputDevices().then(devices=>{
+  void BrowserMultiFormatReader.listVideoInputDevices().then((devices:MediaDeviceInfo[])=>{
    if(!active)return;
-   const backCamera=devices.find(device=>/back|rear|environment/i.test(device.label))||devices[devices.length-1];
+   const backCamera=devices.find((device:MediaDeviceInfo)=>/back|rear|environment/i.test(device.label))||devices[devices.length-1];
    return reader.decodeFromVideoDevice(backCamera?.deviceId,videoRef.current!, (result,_error,controls)=>{
     controlsRef.current=controls;
     if(result&&active){active=false;controls.stop();onDetectedRef.current(result.getText());}
@@ -79,7 +79,7 @@ function CameraBarcodeScanner({onDetected,onClose}:{onDetected:(code:string)=>vo
 
 export function ProductsPage({notify,reloadKey}:Props){
  const [products,setProducts]=useState<Product[]>([]),[costs,setCosts]=useState<Record<string,number>>({}),[stock,setStock]=useState<Record<string,number>>({});
- const [form,setForm]=useState<any>(blankProduct),[open,setOpen]=useState(false),[search,setSearch]=useState(""),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[scanOpen,setScanOpen]=useState(false);
+ const [form,setForm]=useState<any>(blankProduct),[open,setOpen]=useState(false),[search,setSearch]=useState(""),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[scanOpen,setScanOpen]=useState(false);\n const barcodeInputRef=useRef<HTMLInputElement>(null);\n useEffect(()=>{if(open&&!scanOpen)barcodeInputRef.current?.focus();},[open,scanOpen]);
  async function load(){if(!supabase)return;try{
   const [p,i,pc]=await Promise.all([
    supabase.from("products").select("*").order("name"),
@@ -107,7 +107,7 @@ export function ProductsPage({notify,reloadKey}:Props){
   <div className="table-scroll"><table className="pro-table mobile-cards"><thead><tr><th>PRODUCT</th><th>SELLING PRICE</th><th>PIECES PRICE</th><th>AVAILABLE PIECES</th><th>STATUS</th><th></th></tr></thead><tbody>{filtered.map(p=><tr key={p.id}><td><div className="product-name-cell"><b>{p.name}</b><small>{p.unit||"piece"}</small></div></td><td>{money(p.selling_price)}</td><td>{p.piece_price==null?"—":money(p.piece_price)}</td><td>{stock[p.id]??0}</td><td><Pill tone={p.status==="active"?"positive":"neutral"}>{p.status}</Pill></td><td><button className="row-action" onClick={()=>edit(p)}>Edit</button><button className="row-action" onClick={()=>void archive(p)}>{p.status==="active"?"Archive":"Restore"}</button></td></tr>)}</tbody></table>{!filtered.length&&<Empty>No products match your search.</Empty>}</div></Panel>
   {open&&<div className="modal-backdrop"><form className="modal-card compact" onSubmit={save}><div className="modal-head"><div><span className="kicker">PRODUCT DETAILS</span><h2>{form.id?"Edit product":"Add a product"}</h2></div><button type="button" className="icon-button" onClick={()=>setOpen(false)}>×</button></div>
    <label className="field-label">PRODUCT NAME</label><input className="form-input" required maxLength={120} value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="e.g. Golden Penny Spaghetti"/>
-   <label className="field-label">BARCODE (SCAN OR TYPE)</label><div style={{display:"flex",gap:10,alignItems:"stretch"}}><input className="form-input" style={{minWidth:0,flex:1}} value={form.barcode} onChange={e=>setForm({...form,barcode:e.target.value})} onKeyDown={e=>{if(e.key==="Enter")e.preventDefault();}} placeholder="Scan with camera or scanner"/><button type="button" className="secondary action-button" onClick={()=>setScanOpen(true)} aria-label="Open camera barcode scanner">Scan</button></div><p className="form-hint">Tap Scan to use your camera, or connect a Bluetooth barcode scanner and scan here.</p><label className="field-label">SELLING PRICE (₦)</label><input className="form-input" type="number" min="0.01" step=".01" required value={form.selling_price} onChange={e=>setForm({...form,selling_price:e.target.value})} placeholder="e.g. 1500"/>
+   <label className="field-label">BARCODE (SCAN OR TYPE)</label><div style={{display:"flex",gap:10,alignItems:"stretch"}}><input ref={barcodeInputRef} className="form-input" style={{minWidth:0,flex:1}} value={form.barcode} onChange={e=>setForm({...form,barcode:e.target.value})} onKeyDown={e=>{if(e.key==="Enter")e.preventDefault();}} placeholder="Scan with camera or scanner"/><button type="button" className="secondary action-button" onClick={()=>setScanOpen(true)} aria-label="Open camera barcode scanner">Scan</button></div><p className="form-hint">Tap Scan to use your camera, or connect a Bluetooth barcode scanner and scan here.</p><label className="field-label">SELLING PRICE (₦)</label><input className="form-input" type="number" min="0.01" step=".01" required value={form.selling_price} onChange={e=>setForm({...form,selling_price:e.target.value})} placeholder="e.g. 1500"/>
    <label className="field-label">PIECES PRICE (₦)</label><input className="form-input" type="number" min="0.01" step=".01" required value={form.piece_price} onChange={e=>setForm({...form,piece_price:e.target.value})} placeholder="Price for one piece"/>
    {!form.id&&<><label className="field-label">NUMBER OF PIECES</label><input className="form-input" type="number" min="0" step="1" required value={form.initial_stock} onChange={e=>setForm({...form,initial_stock:e.target.value})} placeholder="e.g. 50"/></>}
    <button className="primary full modal-submit" disabled={saving}>{saving?"Saving…":"Save product"}</button>
