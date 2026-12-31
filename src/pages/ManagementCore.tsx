@@ -1,4 +1,5 @@
-import { useEffect, useState, FormEvent } from "react";
+import { useEffect, useRef, useState, FormEvent } from "react";
+import { BrowserMultiFormatReader, IScannerControls } from "@zxing/browser";
 import { Activity, AlertTriangle, Boxes, Clock3, CreditCard, Eye, EyeOff, Package, Plus, RefreshCw, Search, ShieldCheck, Wallet } from "lucide-react";
 import { dateTime, messageOf, money, rpc } from "../lib/queries";
 import { supabase } from "../lib/supabase";
@@ -54,9 +55,25 @@ export function Overview({notify,reloadKey}:Props){
 
 type Product={id:string;sku:string;barcode:string|null;name:string;description:string|null;category_id:string|null;supplier_id:string|null;unit:string;selling_price:number;piece_price:number|null;reorder_level:number;status:string;image_url:string|null;};
 const blankProduct={id:"",sku:"",barcode:"",name:"",description:"",category_id:"",supplier_id:"",unit:"piece",selling_price:"",piece_price:"",cost_price:"0",reorder_level:"0",initial_stock:"0",image_url:""};
+function CameraBarcodeScanner({onDetected,onClose}:{onDetected:(code:string)=>void;onClose:()=>void}) {
+ const videoRef=useRef<HTMLVideoElement>(null);
+ const controlsRef=useRef<IScannerControls|null>(null);
+ const [cameraError,setCameraError]=useState("");
+ useEffect(()=>{
+  let active=true;
+  const reader=new BrowserMultiFormatReader();
+  void reader.decodeFromVideoDevice(undefined,videoRef.current!, (result,_error,controls)=>{
+   controlsRef.current=controls;
+   if(result&&active){active=false;controls.stop();onDetected(result.getText());}
+  }).catch((error:any)=>{if(active)setCameraError(error?.message||"Camera could not start. Allow camera access and try again.");});
+  return()=>{active=false;controlsRef.current?.stop();};
+ },[onDetected]);
+ return <div className="modal-backdrop"><div className="modal-card compact"><div className="modal-head"><div><span className="kicker">BARCODE CAMERA</span><h2>Scan product barcode</h2></div><button type="button" className="icon-button" onClick={onClose}>×</button></div><p className="form-hint">Allow camera access, then hold the barcode steady inside the frame.</p><div style={{position:"relative",overflow:"hidden",borderRadius:16,background:"#111",minHeight:250}}><video ref={videoRef} muted playsInline autoPlay style={{width:"100%",minHeight:250,objectFit:"cover"}}/><div style={{position:"absolute",left:"10%",right:"10%",top:"42%",height:64,border:"2px solid #e5b83d",borderRadius:8,pointerEvents:"none"}}/></div>{cameraError&&<p className="error">{cameraError}</p>}<button type="button" className="secondary full modal-submit" onClick={onClose}>Close scanner</button></div></div>;
+}
+
 export function ProductsPage({notify,reloadKey}:Props){
  const [products,setProducts]=useState<Product[]>([]),[costs,setCosts]=useState<Record<string,number>>({}),[stock,setStock]=useState<Record<string,number>>({});
- const [form,setForm]=useState<any>(blankProduct),[open,setOpen]=useState(false),[search,setSearch]=useState(""),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false);
+ const [form,setForm]=useState<any>(blankProduct),[open,setOpen]=useState(false),[search,setSearch]=useState(""),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[scanOpen,setScanOpen]=useState(false);
  async function load(){if(!supabase)return;try{
   const [p,i,pc]=await Promise.all([
    supabase.from("products").select("*").order("name"),
@@ -84,11 +101,12 @@ export function ProductsPage({notify,reloadKey}:Props){
   <div className="table-scroll"><table className="pro-table mobile-cards"><thead><tr><th>PRODUCT</th><th>SELLING PRICE</th><th>PIECES PRICE</th><th>AVAILABLE PIECES</th><th>STATUS</th><th></th></tr></thead><tbody>{filtered.map(p=><tr key={p.id}><td><div className="product-name-cell"><b>{p.name}</b><small>{p.unit||"piece"}</small></div></td><td>{money(p.selling_price)}</td><td>{p.piece_price==null?"—":money(p.piece_price)}</td><td>{stock[p.id]??0}</td><td><Pill tone={p.status==="active"?"positive":"neutral"}>{p.status}</Pill></td><td><button className="row-action" onClick={()=>edit(p)}>Edit</button><button className="row-action" onClick={()=>void archive(p)}>{p.status==="active"?"Archive":"Restore"}</button></td></tr>)}</tbody></table>{!filtered.length&&<Empty>No products match your search.</Empty>}</div></Panel>
   {open&&<div className="modal-backdrop"><form className="modal-card compact" onSubmit={save}><div className="modal-head"><div><span className="kicker">PRODUCT DETAILS</span><h2>{form.id?"Edit product":"Add a product"}</h2></div><button type="button" className="icon-button" onClick={()=>setOpen(false)}>×</button></div>
    <label className="field-label">PRODUCT NAME</label><input className="form-input" required maxLength={120} value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="e.g. Golden Penny Spaghetti"/>
-   <label className="field-label">BARCODE (SCAN OR TYPE)</label><input className="form-input" value={form.barcode} onChange={e=>setForm({...form,barcode:e.target.value})} onKeyDown={e=>{if(e.key==="Enter")e.preventDefault();}} placeholder="Scan barcode or enter digits"/><label className="field-label">SELLING PRICE (₦)</label><input className="form-input" type="number" min="0.01" step=".01" required value={form.selling_price} onChange={e=>setForm({...form,selling_price:e.target.value})} placeholder="e.g. 1500"/>
+   <label className="field-label">BARCODE (SCAN OR TYPE)</label><div style={{display:"flex",gap:10,alignItems:"stretch"}}><input className="form-input" style={{minWidth:0,flex:1}} value={form.barcode} onChange={e=>setForm({...form,barcode:e.target.value})} onKeyDown={e=>{if(e.key==="Enter")e.preventDefault();}} placeholder="Scan with camera or scanner"/><button type="button" className="secondary action-button" onClick={()=>setScanOpen(true)} aria-label="Open camera barcode scanner">Scan</button></div><p className="form-hint">Tap Scan to use your camera, or connect a Bluetooth barcode scanner and scan here.</p><label className="field-label">SELLING PRICE (₦)</label><input className="form-input" type="number" min="0.01" step=".01" required value={form.selling_price} onChange={e=>setForm({...form,selling_price:e.target.value})} placeholder="e.g. 1500"/>
    <label className="field-label">PIECES PRICE (₦)</label><input className="form-input" type="number" min="0.01" step=".01" required value={form.piece_price} onChange={e=>setForm({...form,piece_price:e.target.value})} placeholder="Price for one piece"/>
    {!form.id&&<><label className="field-label">NUMBER OF PIECES</label><input className="form-input" type="number" min="0" step="1" required value={form.initial_stock} onChange={e=>setForm({...form,initial_stock:e.target.value})} placeholder="e.g. 50"/></>}
    <button className="primary full modal-submit" disabled={saving}>{saving?"Saving…":"Save product"}</button>
   </form></div>}
+  {scanOpen&&<CameraBarcodeScanner onClose={()=>setScanOpen(false)} onDetected={code=>{setForm((current:any)=>({...current,barcode:code}));setScanOpen(false);notify("Barcode captured. Save the product to keep it.");}}/>}
  </div>;
 }
 
