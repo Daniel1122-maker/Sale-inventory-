@@ -51,7 +51,20 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
       setCartId(id);
       const {data,error}=await supabase.from("cart_items").select("id,product_id,quantity,unit_price,products(name,sku)").eq("cart_id",id).eq("is_removed",false).order("created_at");
       if(error)throw error;
-      const rows=(data||[]) as unknown as CartItem[];
+      let rows=(data||[]) as unknown as CartItem[];
+      const localRows=await readCart(profile.id);
+      if(localRows.length){
+        for(const serverItem of rows){
+          const local=localRows.find(item=>item.product_id===serverItem.product_id);
+          if(!local)await rpc("set_cart_item_quantity",{p_cart_id:id,p_cart_item_id:serverItem.id,p_quantity:0});
+        }
+        for(const local of localRows){
+          await rpc("add_cart_item",{p_cart_id:id,p_product_id:local.product_id,p_quantity:local.quantity});
+        }
+        const refreshed=await supabase.from("cart_items").select("id,product_id,quantity,unit_price,products(name,sku)").eq("cart_id",id).eq("is_removed",false).order("created_at");
+        if(refreshed.error)throw refreshed.error;
+        rows=(refreshed.data||[]) as unknown as CartItem[];
+      }
       setItems(rows);await saveCart(profile.id,rows as OfflineCartItem[]);
       setOnline(true);
     }catch(error){
