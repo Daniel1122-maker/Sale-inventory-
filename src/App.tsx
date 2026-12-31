@@ -33,7 +33,11 @@ export default function App(){
   async function load(){if(!supabase||!session?.user){setProfile(null);return;}setProfileLoading(true);
    const {data,error}=await supabase.from("profiles").select("id,full_name,role,is_active").eq("id",session.user.id).maybeSingle();
    if(!alive)return;
-   if(error){setError(error.message);setProfile(null);}else{setProfile(data as Profile|null);if(data)setPage(data.role==="cashier"?"checkout":data.role==="supervisor"?"sales":"overview");}
+   if(error){
+    const cached=localStorage.getItem("md-yaro-profile-"+session.user.id);
+    if(!navigator.onLine&&cached){try{const saved=JSON.parse(cached) as Profile;if(saved.id===session.user.id&&saved.is_active){setProfile(saved);setPage(saved.role==="cashier"?"checkout":saved.role==="supervisor"?"sales":"overview");}else setProfile(null);}catch{setProfile(null);}}
+    else {setError(error.message);setProfile(null);}
+   }else{setProfile(data as Profile|null);if(data){localStorage.setItem("md-yaro-profile-"+session.user.id,JSON.stringify(data));setPage(data.role==="cashier"?"checkout":data.role==="supervisor"?"sales":"overview");}}
    setProfileLoading(false);
   }
   void load();return()=>{alive=false;};
