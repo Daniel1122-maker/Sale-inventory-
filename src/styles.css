@@ -213,3 +213,9 @@
  .pos-products{padding-bottom:145px}
 }
 @media(prefers-reduced-motion:reduce){.pos-checkout{transition:none}}
+
+/* POS card touch affordance and separate piece price */
+.piece-price-label{font-size:9px;color:#718064;font-weight:700}
+.tap-to-add{margin-top:auto;padding-top:4px;font-size:8px;font-weight:800;letter-spacing:.35px;color:#758767}
+.pos-product{cursor:pointer;touch-action:manipulation}
+.pos-product:disabled{cursor:not-allowed}
