@@ -1,4 +1,4 @@
-export type OfflineProduct = { id:string; name:string; sku:string; barcode:string|null; selling_price:number; piece_price:number|null; unit:string; image_url:string|null };
+export type OfflineProduct = { id:string; name:string; sku:string; barcode:string|null; selling_price:number; piece_price:number|null; unit:string };
 export type OfflineCartItem = { id:string; product_id:string; quantity:number; unit_price:number; products:{name:string;sku:string} };
 export type PendingOfflineSale = { id:string; cashier_id:string; items:OfflineCartItem[]; method:"cash"|"bank_transfer"|"pos_card"; total:number; created_at:string; status:"pending"|"syncing"|"failed"; error?:string; server_result?:any };
 const DB_NAME="md-yaro-pos";
@@ -28,4 +28,5 @@ export async function saveCart(cashier_id:string,items:OfflineCartItem[]){await 
 export async function readCart(cashier_id:string):Promise<OfflineCartItem[]>{const v=await run<any>("carts","readonly",s=>s.get(cashier_id));return v?.items||[];}
 export async function queueSale(sale:PendingOfflineSale){await run("pending_sales","readwrite",s=>s.put(sale));}
 export async function updateQueuedSale(sale:PendingOfflineSale){await queueSale(sale);}
+export async function deleteQueuedSale(id:string){await run("pending_sales","readwrite",s=>s.delete(id));}
 export async function pendingSales(cashier_id:string):Promise<PendingOfflineSale[]>{const all=await run<PendingOfflineSale[]>("pending_sales","readonly",s=>s.getAll());return all.filter(x=>x.cashier_id===cashier_id&&x.error!=="Synced").sort((a,b)=>a.created_at.localeCompare(b.created_at));}
