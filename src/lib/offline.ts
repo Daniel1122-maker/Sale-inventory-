@@ -1,6 +1,6 @@
 export type OfflineProduct = { id:string; name:string; sku:string; barcode:string|null; selling_price:number; piece_price:number|null; unit:string; image_url:string|null };
 export type OfflineCartItem = { id:string; product_id:string; quantity:number; unit_price:number; products:{name:string;sku:string} };
-export type PendingOfflineSale = { id:string; cashier_id:string; items:OfflineCartItem[]; method:"cash"; total:number; created_at:string; status:"pending"|"syncing"|"failed"; error?:string; server_result?:any };
+export type PendingOfflineSale = { id:string; cashier_id:string; items:OfflineCartItem[]; method:"cash"|"bank_transfer"|"pos_card"; total:number; created_at:string; status:"pending"|"syncing"|"failed"; error?:string; server_result?:any };
 const DB_NAME="md-yaro-pos";
 const DB_VERSION=1;
 function openDb():Promise<IDBDatabase>{
