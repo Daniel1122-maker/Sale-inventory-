@@ -65,7 +65,7 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
     if(!navigator.onLine)break;
     try{
      await updateQueuedSale({...sale,status:"syncing",error:undefined});
-     const result=await rpc<any>("sync_offline_sale",{p_client_sale_id:sale.id,p_items:sale.items.map(item=>({product_id:item.product_id,quantity:item.quantity})),p_method:"cash",p_amount_tendered:null});
+     const result=await rpc<any>("sync_offline_sale",{p_client_sale_id:sale.id,p_items:sale.items.map(item=>({product_id:item.product_id,quantity:item.quantity,unit_price:item.unit_price})),p_method:"cash",p_amount_tendered:null});
      await updateQueuedSale({...sale,status:"failed",server_result:result,error:"Synced"});synced++;
     }catch(error){await updateQueuedSale({...sale,status:"failed",error:messageOf(error)});notify("An offline sale needs attention: "+messageOf(error));}
    }
