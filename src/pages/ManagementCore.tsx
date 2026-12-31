@@ -73,9 +73,7 @@ export function ProductsPage({notify,reloadKey}:Props){
  function edit(p?:Product){setForm(p?{id:p.id,sku:p.sku,barcode:p.barcode||"",name:p.name,description:p.description||"",category_id:p.category_id||"",supplier_id:p.supplier_id||"",unit:p.unit,selling_price:String(p.selling_price),piece_price:String(p.piece_price??""),cost_price:String(costs[p.id]??0),reorder_level:String(p.reorder_level),initial_stock:"0",image_url:p.image_url||""}:{...blankProduct});setOpen(true);}
  async function save(e:FormEvent){e.preventDefault();if(!supabase)return;setSaving(true);try{
   const sku=form.sku||("ITEM-"+crypto.randomUUID().slice(0,8).toUpperCase());
-  const savedId=await rpc<string>("upsert_product",{p_product_id:form.id||null,p_sku:sku,p_barcode:form.barcode||null,p_name:form.name.trim(),p_description:null,p_category_id:null,p_supplier_id:null,p_unit:"piece",p_selling_price:Number(form.selling_price),p_cost_price:Number(form.cost_price||0),p_reorder_level:0,p_initial_stock:Number(form.initial_stock||0)});
-  const {error:priceError}=await supabase.from("products").update({piece_price:Number(form.piece_price)}).eq("id",savedId);
-  if(priceError)throw priceError;
+  await rpc<string>("upsert_product",{p_product_id:form.id||null,p_sku:sku,p_barcode:form.barcode||null,p_name:form.name.trim(),p_description:null,p_category_id:null,p_supplier_id:null,p_unit:"piece",p_selling_price:Number(form.selling_price),p_cost_price:Number(form.cost_price||0),p_reorder_level:0,p_initial_stock:Number(form.initial_stock||0),p_piece_price:form.piece_price===""?null:Number(form.piece_price)});
   setOpen(false);notify("Product saved.");await load();
  }catch(e){notify(messageOf(e));}finally{setSaving(false);}}
  async function archive(p:Product){if(!window.confirm((p.status==="active"?"Archive ":"Restore ")+p.name+"?"))return;try{await rpc("set_product_archived",{p_product_id:p.id,p_archived:p.status==="active"});notify("Product status updated.");await load();}catch(e){notify(messageOf(e));}}
