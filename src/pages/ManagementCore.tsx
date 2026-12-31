@@ -79,7 +79,9 @@ function CameraBarcodeScanner({onDetected,onClose}:{onDetected:(code:string)=>vo
 
 export function ProductsPage({notify,reloadKey}:Props){
  const [products,setProducts]=useState<Product[]>([]),[costs,setCosts]=useState<Record<string,number>>({}),[stock,setStock]=useState<Record<string,number>>({});
- const [form,setForm]=useState<any>(blankProduct),[open,setOpen]=useState(false),[search,setSearch]=useState(""),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[scanOpen,setScanOpen]=useState(false);\n const barcodeInputRef=useRef<HTMLInputElement>(null);\n useEffect(()=>{if(open&&!scanOpen)barcodeInputRef.current?.focus();},[open,scanOpen]);
+ const [form,setForm]=useState<any>(blankProduct),[open,setOpen]=useState(false),[search,setSearch]=useState(""),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[scanOpen,setScanOpen]=useState(false);
+ const barcodeInputRef=useRef<HTMLInputElement>(null);
+ useEffect(()=>{if(open&&!scanOpen)barcodeInputRef.current?.focus();},[open,scanOpen]);
  async function load(){if(!supabase)return;try{
   const [p,i,pc]=await Promise.all([
    supabase.from("products").select("*").order("name"),
