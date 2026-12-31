@@ -3,7 +3,7 @@ import { Barcode, CheckCircle2, CreditCard, Minus, Plus, Printer, Search, Shield
 import { dateTime, money, messageOf, rpc } from "../lib/queries";
 import { supabase } from "../lib/supabase";
 
-type Product = { id:string; name:string; sku:string; barcode:string|null; selling_price:number; unit:string; image_url:string|null };
+type Product = { id:string; name:string; sku:string; barcode:string|null; selling_price:number; piece_price:number|null; unit:string; image_url:string|null };
 type CartItem = { id:string; product_id:string; quantity:number; unit_price:number; products?:{name:string;sku:string} };
 type Profile = { id:string; full_name:string|null; role:string };
 
@@ -24,7 +24,7 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
 
   async function loadProducts() {
     if (!supabase) return;
-    const {data,error}=await supabase.from("products").select("id,name,sku,barcode,selling_price,unit,image_url").eq("status","active").order("name").limit(500);
+    const {data,error}=await supabase.from("products").select("id,name,sku,barcode,selling_price,piece_price,unit,image_url").eq("status","active").order("name").limit(500);
     if(error) throw error;
     setProducts((data||[]) as Product[]);
     const inventory=await supabase.from("inventory").select("product_id,quantity_on_hand,quantity_reserved");
@@ -118,7 +118,7 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
       </div>
       <div className="pos-product-grid">
         {filtered.map(p=><button className="pos-product" key={p.id} onClick={()=>setAddChoice(p)} disabled={busy||(stock[p.id]??0)<=0}>
-          <b>{p.name}</b><small>{p.sku}</small><span className={"stock-left "+((stock[p.id]??0)<=5?"stock-low":"")}>{(stock[p.id]??0)>0?`${stock[p.id]} left`:"Out of stock"}</span><strong>{money(p.selling_price)}</strong><i><Plus size={15}/></i>
+          <b>{p.name}</b><small>{p.sku}</small><span className={"stock-left "+((stock[p.id]??0)<=5?"stock-low":"")}>{(stock[p.id]??0)>0?`${stock[p.id]} left`:"Out of stock"}</span><strong>{money(p.selling_price)}</strong>{p.piece_price!=null&&<small className="piece-price-label">Piece: {money(p.piece_price)}</small>}<span className="tap-to-add">Tap card to add</span>
         </button>)}
       </div>
       {!filtered.length&&<div className="empty-state"><Search/><b>No matching product</b><small>Try another product name or barcode.</small></div>}
