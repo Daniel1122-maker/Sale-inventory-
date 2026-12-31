@@ -58,17 +58,23 @@ const blankProduct={id:"",sku:"",barcode:"",name:"",description:"",category_id:"
 function CameraBarcodeScanner({onDetected,onClose}:{onDetected:(code:string)=>void;onClose:()=>void}) {
  const videoRef=useRef<HTMLVideoElement>(null);
  const controlsRef=useRef<IScannerControls|null>(null);
+ const onDetectedRef=useRef(onDetected);
+ onDetectedRef.current=onDetected;
  const [cameraError,setCameraError]=useState("");
  useEffect(()=>{
   let active=true;
   const reader=new BrowserMultiFormatReader();
-  void reader.decodeFromVideoDevice(undefined,videoRef.current!, (result,_error,controls)=>{
-   controlsRef.current=controls;
-   if(result&&active){active=false;controls.stop();onDetected(result.getText());}
+  void reader.listVideoInputDevices().then(devices=>{
+   if(!active)return;
+   const backCamera=devices.find(device=>/back|rear|environment/i.test(device.label))||devices[devices.length-1];
+   return reader.decodeFromVideoDevice(backCamera?.deviceId,videoRef.current!, (result,_error,controls)=>{
+    controlsRef.current=controls;
+    if(result&&active){active=false;controls.stop();onDetectedRef.current(result.getText());}
+   });
   }).catch((error:any)=>{if(active)setCameraError(error?.message||"Camera could not start. Allow camera access and try again.");});
   return()=>{active=false;controlsRef.current?.stop();};
- },[onDetected]);
- return <div className="modal-backdrop"><div className="modal-card compact"><div className="modal-head"><div><span className="kicker">BARCODE CAMERA</span><h2>Scan product barcode</h2></div><button type="button" className="icon-button" onClick={onClose}>×</button></div><p className="form-hint">Allow camera access, then hold the barcode steady inside the frame.</p><div style={{position:"relative",overflow:"hidden",borderRadius:16,background:"#111",minHeight:250}}><video ref={videoRef} muted playsInline autoPlay style={{width:"100%",minHeight:250,objectFit:"cover"}}/><div style={{position:"absolute",left:"10%",right:"10%",top:"42%",height:64,border:"2px solid #e5b83d",borderRadius:8,pointerEvents:"none"}}/></div>{cameraError&&<p className="error">{cameraError}</p>}<button type="button" className="secondary full modal-submit" onClick={onClose}>Close scanner</button></div></div>;
+ },[]);
+ return <div className="modal-backdrop"><div className="modal-card compact"><div className="modal-head"><div><span className="kicker">BARCODE CAMERA</span><h2>Scan product barcode</h2></div><button type="button" className="icon-button" onClick={onClose}>×</button></div><p className="form-hint">Use the back camera. Hold the product barcode steady inside the frame.</p><div style={{position:"relative",overflow:"hidden",borderRadius:16,background:"#111",minHeight:250}}><video ref={videoRef} muted playsInline autoPlay style={{width:"100%",minHeight:250,objectFit:"cover"}}/><div style={{position:"absolute",left:"10%",right:"10%",top:"42%",height:64,border:"2px solid #e5b83d",borderRadius:8,pointerEvents:"none"}}/></div>{cameraError&&<p className="error">{cameraError}</p>}<button type="button" className="secondary full modal-submit" onClick={onClose}>Close scanner</button></div></div>;
 }
 
 export function ProductsPage({notify,reloadKey}:Props){
@@ -87,7 +93,7 @@ export function ProductsPage({notify,reloadKey}:Props){
  }catch(e){notify(messageOf(e));}finally{setLoading(false);}}
  useEffect(()=>{void load();},[reloadKey]);
  const filtered=products.filter(p=>[p.name,p.sku,p.barcode||""].some(v=>v.toLowerCase().includes(search.toLowerCase())));
- function edit(p?:Product){setForm(p?{id:p.id,sku:p.sku,barcode:p.barcode||"",name:p.name,description:p.description||"",category_id:p.category_id||"",supplier_id:p.supplier_id||"",unit:p.unit,selling_price:String(p.selling_price),piece_price:String(p.piece_price??""),cost_price:String(costs[p.id]??0),reorder_level:String(p.reorder_level),initial_stock:"0",image_url:p.image_url||""}:{...blankProduct});setOpen(true);}
+ function edit(p?:Product){setForm(p?{id:p.id,sku:p.sku,barcode:p.barcode||"",name:p.name,description:p.description||"",category_id:p.category_id||"",supplier_id:p.supplier_id||"",unit:p.unit,selling_price:String(p.selling_price),piece_price:String(p.piece_price??""),cost_price:String(costs[p.id]??0),reorder_level:String(p.reorder_level),initial_stock:"0",image_url:p.image_url||""}:{...blankProduct});setOpen(true);setScanOpen(!p);}
  async function save(e:FormEvent){e.preventDefault();if(!supabase)return;setSaving(true);try{
   const sku=form.sku||("ITEM-"+crypto.randomUUID().slice(0,8).toUpperCase());
   await rpc<string>("upsert_product",{p_product_id:form.id||null,p_sku:sku,p_barcode:form.barcode||null,p_name:form.name.trim(),p_description:null,p_category_id:null,p_supplier_id:null,p_unit:"piece",p_selling_price:Number(form.selling_price),p_cost_price:Number(form.cost_price||0),p_reorder_level:0,p_initial_stock:Number(form.initial_stock||0),p_piece_price:form.piece_price===""?null:Number(form.piece_price)});
