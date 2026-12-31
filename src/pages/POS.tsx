@@ -49,6 +49,13 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
   useEffect(()=>{ void refresh(); },[profile.id]);
 
   const filtered=useMemo(()=>products.filter(p=>[p.name,p.sku,p.barcode||""].some(v=>v.toLowerCase().includes(search.toLowerCase()))),[products,search]);
+  function handleBarcodeEnter(value:string) {
+    const code=value.trim();
+    if(!code)return;
+    const match=products.find(p=>p.barcode?.trim()===code);
+    if(match){void add(match,1);setSearch("");}
+    else notify("No product matches barcode "+code);
+  }
   const total=items.reduce((n,x)=>n+Number(x.unit_price)*Number(x.quantity),0);
   const count=items.reduce((n,x)=>n+Number(x.quantity),0);
 
@@ -113,19 +120,19 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
   return <div className="pos-workspace">
     <section className="pos-products">
       <div className="pos-toolbar">
-        <div className="pos-search"><Search size={18}/><input autoFocus placeholder="Search product, SKU or scan barcode…" value={search} onChange={e=>setSearch(e.target.value)}/><Barcode size={19}/></div>
+        <div className="pos-search"><Search size={18}/><input autoFocus placeholder="Search product, SKU or scan barcode…" value={search} onChange={e=>setSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")handleBarcodeEnter(search);}}/><Barcode size={19}/></div>
         <span className="chip">{filtered.length} products</span>
       </div>
       <div className="pos-product-grid">
         {filtered.map(p=><button className="pos-product" key={p.id} onClick={()=>setAddChoice(p)} disabled={busy||(stock[p.id]??0)<=0}>
-          <b>{p.name}</b><small>{p.sku}</small><span className={"stock-left "+((stock[p.id]??0)<=5?"stock-low":"")}>{(stock[p.id]??0)>0?`${stock[p.id]} left`:"Out of stock"}</span><strong>{money(p.selling_price)}</strong>{p.piece_price!=null&&<small className="piece-price-label">Piece: {money(p.piece_price)}</small>}<span className="tap-to-add">Tap card to add</span>
+          <b>{p.name}</b><small>{p.sku}</small><span className={"stock-left "+((stock[p.id]??0)<=5?"stock-low":"")}>{(stock[p.id]??0)>0?`${stock[p.id]} left`:"Out of stock"}</span><strong>{money(p.piece_price??p.selling_price)}</strong><small className="piece-price-label">Per piece</small><span className="tap-to-add">Tap card to add</span>
         </button>)}
       </div>
       {!filtered.length&&<div className="empty-state"><Search/><b>No matching product</b><small>Try another product name or barcode.</small></div>}
     </section>
     <button type="button" className="mobile-cart-launch" aria-label={`Open basket, ${count} items, ${money(total)}`} onClick={()=>setCartOpen(true)}><ShoppingCart size={20}/><span>Basket · {count}</span><b>{money(total)}</b></button>
     <aside className={"pos-checkout"+(cartOpen?" cart-open":"")} id="pos-cart">
-      <div className="checkout-heading"><div><span className="kicker">ACTIVE CHECKOUT</span><h2>Current sale</h2><small>Cashier: {profile.full_name||"Staff"}</small></div><div className="checkout-heading-actions"><button type="button" className="cart-close" aria-label="Close basket" onClick={()=>setCartOpen(false)}>×</button><span className="chip">{count} items</span><div className="quantity-mode"><button type="button" className={quantityStep===1?"selected":""} onClick={()=>setQuantityStep(1)}>Single</button><button type="button" className={quantityStep===12?"selected":""} onClick={()=>setQuantityStep(12)}>Dozen</button></div></div></div>
+      <div className="checkout-heading"><div><span className="kicker">ACTIVE CHECKOUT</span><h2>Current sale</h2><small>Cashier: {profile.full_name||"Staff"}</small></div><div className="checkout-heading-actions"><button type="button" className="cart-close" aria-label="Close basket" onClick={()=>setCartOpen(false)}>×</button><span className="chip">{count} items</span><div className="quantity-mode"><button type="button" className={quantityStep===1?"selected":""} onClick={()=>setQuantityStep(1)}>Single</button><button type="button" className={quantityStep===12?"selected":""} onClick={()=>setQuantityStep(12)}>12 pieces</button></div></div></div>
       <div className="checkout-items">
         {items.map(item=><div className="checkout-item" key={item.id}>
           <div><b>{item.products?.name||"Product"}</b><small>{money(item.unit_price)} each</small></div>
