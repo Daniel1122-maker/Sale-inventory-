@@ -219,3 +219,9 @@
 .tap-to-add{margin-top:auto;padding-top:4px;font-size:8px;font-weight:800;letter-spacing:.35px;color:#758767}
 .pos-product{cursor:pointer;touch-action:manipulation}
 .pos-product:disabled{cursor:not-allowed}
+
+
+/* Offline POS indicators and barcode entry */
+.offline-status{width:100%;font-size:10px;font-weight:700;color:#68745e;padding:7px 10px;background:#f0f4e9;border:1px solid #e0e8d7;border-radius:8px}
+.offline-receipt-note{margin:8px auto;padding:7px 10px;border-radius:7px;background:#fff3dc;color:#96651d;font-size:9px;font-weight:800;letter-spacing:.7px}
+.pos-search input{min-width:0}
