@@ -104,20 +104,34 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
    setItems(next);await saveCart(profile.id,next as OfflineCartItem[]);setOnline(false);setAddChoice(null);return;
   }
   setBusy(true);try{await rpc("add_cart_item",{p_cart_id:cartId,p_product_id:p.id,p_quantity:Number(existing?.quantity||0)+amount});await refreshItems();setAddChoice(null);}
-  catch(error){notify(messageOf(error));}finally{setBusy(false);}
+  catch(error){
+   if(!navigator.onLine||/fetch|network|timeout/i.test(messageOf(error).toLowerCase())){
+    setCartId(null);const available=Number(stock[p.id]??0);
+    if(Number(existing?.quantity||0)+amount>available){notify("Not enough cached stock for "+p.name+".");}
+    else{const next=[...items.filter(x=>x.product_id!==p.id),{id:existing?.id||"local-"+p.id,product_id:p.id,quantity:Number(existing?.quantity||0)+amount,unit_price:Number(p.piece_price??p.selling_price),products:{name:p.name,sku:p.sku}}];setItems(next);await saveCart(profile.id,next as OfflineCartItem[]);setOnline(false);setAddChoice(null);}
+   }else notify(messageOf(error));
+  }finally{setBusy(false);}
  }
  async function changeQuantity(item:CartItem,delta:1|-1){
   const next=Number(item.quantity)+(delta*quantityStep);
   if(next<=0&&!window.confirm("Are you sure you want to delete this?"))return;
   if(!navigator.onLine||!cartId){const rows=items.map(x=>x.id===item.id?{...x,quantity:Math.max(0,next)}:x).filter(x=>x.quantity>0);setItems(rows);await saveCart(profile.id,rows as OfflineCartItem[]);return;}
   if(busy)return;setBusy(true);try{await rpc("set_cart_item_quantity",{p_cart_id:cartId,p_cart_item_id:item.id,p_quantity:Math.max(0,next)});await refreshItems();}
-  catch(error){notify(messageOf(error));}finally{setBusy(false);}
+  catch(error){
+   if(!navigator.onLine||/fetch|network|timeout/i.test(messageOf(error).toLowerCase())){
+    setCartId(null);const rows=items.map(x=>x.id===item.id?{...x,quantity:Math.max(0,next)}:x).filter(x=>x.quantity>0);setItems(rows);await saveCart(profile.id,rows as OfflineCartItem[]);setOnline(false);
+   }else notify(messageOf(error));
+  }finally{setBusy(false);}
  }
  async function remove(item:CartItem){
   if(!window.confirm("Are you sure you want to delete this?"))return;
   if(!navigator.onLine||!cartId){const rows=items.filter(x=>x.id!==item.id);setItems(rows);await saveCart(profile.id,rows as OfflineCartItem[]);return;}
   if(busy)return;setBusy(true);try{await rpc("set_cart_item_quantity",{p_cart_id:cartId,p_cart_item_id:item.id,p_quantity:0});await refreshItems();}
-  catch(error){notify(messageOf(error));}finally{setBusy(false);}
+  catch(error){
+   if(!navigator.onLine||/fetch|network|timeout/i.test(messageOf(error).toLowerCase())){
+    setCartId(null);const rows=items.filter(x=>x.id!==item.id);setItems(rows);await saveCart(profile.id,rows as OfflineCartItem[]);setOnline(false);
+   }else notify(messageOf(error));
+  }finally{setBusy(false);}
  }
  async function checkout(){
   if(!items.length)return;
