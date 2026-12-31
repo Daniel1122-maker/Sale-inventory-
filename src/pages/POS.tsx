@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Barcode, CheckCircle2, CreditCard, Minus, Plus, Printer, Search, ShieldCheck, ShoppingCart, Smartphone, Trash2, Wallet } from "lucide-react";
 import { dateTime, money, messageOf, rpc } from "../lib/queries";
 import { supabase } from "../lib/supabase";
-import { OfflineCartItem, OfflineProduct, PendingOfflineSale, pendingSales, queueSale, readCart, readSnapshot, saveCart, saveSnapshot, updateQueuedSale } from "../lib/offline";
+import { OfflineCartItem, OfflineProduct, PendingOfflineSale, pendingSales, queueSale, readCart, readSnapshot, saveCart, saveSnapshot, updateQueuedSale, deleteQueuedSale } from "../lib/offline";
 
-type Product = { id:string; name:string; sku:string; barcode:string|null; selling_price:number; piece_price:number|null; unit:string; image_url:string|null };
+type Product = { id:string; name:string; sku:string; barcode:string|null; selling_price:number; piece_price:number|null; unit:string;  };
 type CartItem = { id:string; product_id:string; quantity:number; unit_price:number; products?:{name:string;sku:string} };
 type Profile = { id:string; full_name:string|null; role:string };
 
@@ -21,7 +21,7 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
   if(!supabase)return;
   try{
    if(!navigator.onLine)throw new Error("offline");
-   const {data,error}=await supabase.from("products").select("id,name,sku,barcode,selling_price,piece_price,unit,image_url").eq("status","active").order("name").limit(500);
+   const {data,error}=await supabase.from("products").select("id,name,sku,barcode,selling_price,piece_price,unit").eq("status","active").order("name").limit(500);
    if(error)throw error;
    const inventory=await supabase.from("inventory").select("product_id,quantity_on_hand,quantity_reserved");
    if(inventory.error)throw inventory.error;
@@ -66,7 +66,7 @@ export default function POS({ profile, notify }: { profile:Profile; notify:(s:st
     try{
      await updateQueuedSale({...sale,status:"syncing",error:undefined});
      const result=await rpc<any>("sync_offline_sale",{p_client_sale_id:sale.id,p_items:sale.items.map(item=>({product_id:item.product_id,quantity:item.quantity,unit_price:item.unit_price})),p_method:sale.method,p_amount_tendered:null});
-     await updateQueuedSale({...sale,status:"failed",server_result:result,error:"Synced"});synced++;
+     await deleteQueuedSale(sale.id);synced++;
     }catch(error){await updateQueuedSale({...sale,status:"failed",error:messageOf(error)});notify("An offline sale needs attention: "+messageOf(error));}
    }
    const remaining=await pendingSales(profile.id);setPendingCount(remaining.length);
