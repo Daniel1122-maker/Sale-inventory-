@@ -28,4 +28,4 @@ export async function saveCart(cashier_id:string,items:OfflineCartItem[]){await 
 export async function readCart(cashier_id:string):Promise<OfflineCartItem[]>{const v=await run<any>("carts","readonly",s=>s.get(cashier_id));return v?.items||[];}
 export async function queueSale(sale:PendingOfflineSale){await run("pending_sales","readwrite",s=>s.put(sale));}
 export async function updateQueuedSale(sale:PendingOfflineSale){await queueSale(sale);}
-export async function pendingSales(cashier_id:string):Promise<PendingOfflineSale[]>{const all=await run<PendingOfflineSale[]>("pending_sales","readonly",s=>s.getAll());return all.filter(x=>x.cashier_id===cashier_id).sort((a,b)=>a.created_at.localeCompare(b.created_at));}
+export async function pendingSales(cashier_id:string):Promise<PendingOfflineSale[]>{const all=await run<PendingOfflineSale[]>("pending_sales","readonly",s=>s.getAll());return all.filter(x=>x.cashier_id===cashier_id&&x.error!=="Synced").sort((a,b)=>a.created_at.localeCompare(b.created_at));}
